@@ -27,19 +27,9 @@ npm run e2e             # terminal 2
 
 ## Deploy
 
-`npm run build` writes static files to `dist/`. Serve them with a fallback to `index.html`, and proxy `/api/` on the
-same host to the backend, keeping the original `Host` header.
-
-The build contains a Content-Security-Policy. The server should add what a page cannot set itself:
-
-```nginx
-add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
-add_header Content-Security-Policy "frame-ancestors 'none'" always;
-add_header X-Content-Type-Options nosniff always;
-client_max_body_size 2m;
-limit_req_zone $binary_remote_addr zone=auth:10m rate=30r/m;   # http block; then in /api/v1/auth/:
-limit_req zone=auth burst=20 nodelay;
-```
+See [`deploy/README.md`](../deploy/README.md) for AWS. For another host: `npm run build` writes static files to `dist/`.
+Serve them with a fallback to `index.html`, proxy `/api/` on the same host to the backend, keep the original `Host`
+header, and take over the security headers and the sign-in limit from `deploy/web/Caddyfile`.
 
 ## Good to know
 

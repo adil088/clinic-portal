@@ -37,6 +37,8 @@ mvn verify    # plus integration tests against real Postgres, RabbitMQ, Redis an
 
 ## Production settings
 
+[`deploy/README.md`](../deploy/README.md) sets all of this up on AWS.
+
 There are no defaults for these, so a missing one stops the app at startup:
 
 `DB_URL` `DB_USERNAME` `DB_PASSWORD` `REDIS_HOST` `RABBITMQ_HOST` `RABBITMQ_USERNAME` `RABBITMQ_PASSWORD` `MAIL_HOST`
