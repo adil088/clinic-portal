@@ -1,10 +1,11 @@
+import { KeyRound, RefreshCw, Save, ShieldCheck, Signature, Stethoscope } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage } from '../api/client'
 import { signedOut, useSession } from '../api/session'
 import type { DoctorProfile } from '../api/types'
 import { DoctorFields, NewPasswordFields, readDoctor } from '../components/adminFields'
 import { CheckedField } from '../components/CheckedField'
-import { Alert, Field, QueryState } from '../components/ui'
+import { Alert, Field, PageHead, QueryState } from '../components/ui'
 import { rules } from '../lib/rules'
 
 export function AccountPage() {
@@ -12,7 +13,7 @@ export function AccountPage() {
   if (session.status !== 'signedIn') return null
   return (
     <>
-      <h1>{session.user.fullName}</h1>
+      <PageHead title={session.user.fullName} tab="Account"><p className="muted">Your account and how you sign in.</p></PageHead>
       {session.user.role === 'DOCTOR' && <DoctorAccount />}
       {(session.user.role === 'SUPER_ADMIN' || session.user.role === 'CLINIC_ADMIN') && <TwoStepSettings />}
       <ChangePassword />
@@ -37,14 +38,14 @@ function DoctorAccount() {
   return (
     <>
       <form className="card" onChange={() => save.reset()} onSubmit={(e) => { e.preventDefault(); save.mutate(new FormData(e.currentTarget)) }}>
-        <h2>Doctor details</h2>
+        <h2><Stethoscope />Doctor details</h2>
         <DoctorFields doctor={query.data} />
         {save.error && <Alert>{errorMessage(save.error)}</Alert>}
         {save.isSuccess && <Alert kind="success">Doctor details saved.</Alert>}
-        <button type="submit" disabled={save.isPending}>Save details</button>
+        <button type="submit" disabled={save.isPending}><Save />Save details</button>
       </form>
       <section className="card">
-        <h2>Signature</h2>
+        <h2><Signature />Signature</h2>
         <p>{query.data.hasSignature ? 'Your signature is printed on new prescriptions.' : 'No signature yet. Sign on white paper and take a photo, cropped to the signature.'}</p>
         <Field label={query.data.hasSignature ? 'Replace signature' : 'Signature image'}>
           {(p) => (
@@ -90,13 +91,13 @@ function TwoStepSettings() {
   const left = status.data?.recoveryCodesLeft
   return (
     <form className="card" onSubmit={(e) => { e.preventDefault(); reset.mutate(String(new FormData(e.currentTarget).get('code'))) }}>
-      <h2>Two-step sign-in</h2>
+      <h2><ShieldCheck />Two-step sign-in</h2>
       {left === undefined ? <QueryState query={status} /> : <p>{left === 1 ? '1 recovery code is' : `${left} recovery codes are`} left.</p>}
       <p className="muted">For a new phone or new recovery codes, set it up again. You will be signed out on all devices.</p>
       <CheckedField label="Current code" hint="From the authenticator app, or a recovery code" inputClass="narrow" rule={rules.signInCode}
         name="code" autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} required />
       {reset.error && <Alert>{errorMessage(reset.error)}</Alert>}
-      <button type="submit" disabled={reset.isPending}>Set up again</button>
+      <button type="submit" disabled={reset.isPending}><RefreshCw />Set up again</button>
     </form>
   )
 }
@@ -113,14 +114,14 @@ function ChangePassword() {
       const form = new FormData(e.currentTarget)
       change.mutate({ currentPassword: String(form.get('current')), newPassword: String(form.get('new')) })
     }}>
-      <h2>Change password</h2>
+      <h2><KeyRound />Change password</h2>
       <p className="muted">You will be signed out on all devices.</p>
       <div className="grid">
-        <Field label="Current password">{(p) => <input {...p} name="current" type="password" required maxLength={200} autoComplete="current-password" />}</Field>
+        <Field label="Current password" required>{(p) => <input {...p} name="current" type="password" required maxLength={200} autoComplete="current-password" />}</Field>
         <NewPasswordFields />
       </div>
       {change.error && <Alert>{errorMessage(change.error)}</Alert>}
-      <button type="submit" disabled={change.isPending}>Change password</button>
+      <button type="submit" disabled={change.isPending}><KeyRound />Change password</button>
     </form>
   )
 }

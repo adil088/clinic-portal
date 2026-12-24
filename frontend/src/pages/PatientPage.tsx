@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { Activity, ArrowLeft, ChevronRight, ClipboardPlus, MessageCircle, Pencil, Plus, Save, Siren, Stethoscope, TriangleAlert, UserRoundPen } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client'
 import type { Page, PatientProfile, VisitSummary } from '../api/types'
 import { CheckedField } from '../components/CheckedField'
 import { BloodGroupField } from '../components/PatientFields'
-import { Alert, Pager, QueryState } from '../components/ui'
+import { Alert, Avatar, Empty, Pager, QueryState, Tile } from '../components/ui'
 import { formatDateTime, personLine, visitTypeLabel } from '../lib/format'
 import { rules } from '../lib/rules'
 
@@ -27,26 +28,24 @@ function PatientView({ id }: { id: string }) {
   return (
     <>
       {notice && <Alert kind="success">{notice}</Alert>}
-      <div className="title-row">
-        <div>
-          <h1>{patient.fullName}</h1>
-          <p className="muted">{[personLine(patient), patient.bloodGroup, patient.phone, patient.mrn].filter(Boolean).join(' · ')}</p>
-          <Link to={`/patients/${id}/correct`}>Correct details</Link>
-        </div>
-        <Link className="button" to={`/patients/${id}/visits/new`}>New visit</Link>
-      </div>
+      <Link to="/" className="action back"><ArrowLeft />Back to search</Link>
+      <PatientHead patient={patient} />
       <MedicalInfo patient={patient} />
       <Consent patient={patient} />
-      <h2>Visits</h2>
+      <h2><Stethoscope />Visits</h2>
       <QueryState query={visits} />
-      {visits.data?.items.length === 0 && <p className="muted">No visits yet.</p>}
+      {visits.data?.items.length === 0 && <Empty icon={ClipboardPlus}>No visits yet.</Empty>}
       {!!visits.data?.items.length && (
         <ul className="list">
           {visits.data.items.map((v) => (
             <li key={v.id}>
-              <Link to={`/visits/${v.id}`}>
-                <span><strong>{v.diagnoses.map((d) => d.name).join(', ') || v.chiefComplaint || visitTypeLabel[v.visitType]}</strong></span>
-                <span className="muted">{formatDateTime(v.visitDate)} · {visitTypeLabel[v.visitType]} · {v.doctorName}</span>
+              <Link className="row" to={`/visits/${v.id}`}>
+                <Tile icon={v.visitType === 'EMERGENCY' ? Siren : Stethoscope} />
+                <span className="main">
+                  <strong>{v.diagnoses.map((d) => d.name).join(', ') || v.chiefComplaint || visitTypeLabel[v.visitType]}</strong>
+                  <span className="muted">{formatDateTime(v.visitDate)} · {visitTypeLabel[v.visitType]} · {v.doctorName}</span>
+                </span>
+                <ChevronRight />
               </Link>
             </li>
           ))}
@@ -54,6 +53,26 @@ function PatientView({ id }: { id: string }) {
       )}
       {visits.data && <Pager page={page} totalPages={visits.data.totalPages} onChange={setPage} previous="Newer" next="Older" />}
     </>
+  )
+}
+
+function PatientHead({ patient }: { patient: PatientProfile }) {
+  useEffect(() => {
+    document.title = 'Patient · Clinic Portal' // not the name: tabs and the browser history are seen by others
+    return () => { document.title = 'Clinic Portal' }
+  }, [])
+  return (
+    <div className="page-head">
+      <div className="person">
+        <Avatar name={patient.fullName} big />
+        <div>
+          <h1>{patient.fullName}</h1>
+          <p className="muted">{[personLine(patient), patient.bloodGroup, patient.phone, patient.mrn].filter(Boolean).join(' · ')}</p>
+          <Link to={`/patients/${patient.id}/correct`} className="action"><UserRoundPen />Correct details</Link>
+        </div>
+      </div>
+      <Link className="button" to={`/patients/${patient.id}/visits/new`}><Plus />New visit</Link>
+    </div>
   )
 }
 
@@ -71,11 +90,17 @@ function MedicalInfo({ patient }: { patient: PatientProfile }) {
   if (!draft) {
     return (
       <section className="card">
-        <dl className="facts">
-          <dt>Allergies</dt><dd className={patient.allergies ? 'danger' : 'muted'}>{patient.allergies ?? 'None recorded'}</dd>
-          <dt>Long-term conditions</dt><dd className={patient.chronicNotes ? '' : 'muted'}>{patient.chronicNotes ?? 'None recorded'}</dd>
+        <dl className="health">
+          <div className={patient.allergies ? 'alarm' : ''}>
+            <dt><TriangleAlert />Allergies</dt>
+            <dd className={patient.allergies ? 'danger' : 'muted'}>{patient.allergies ?? 'None recorded'}</dd>
+          </div>
+          <div>
+            <dt><Activity />Long-term conditions</dt>
+            <dd className={patient.chronicNotes ? '' : 'muted'}>{patient.chronicNotes ?? 'None recorded'}</dd>
+          </div>
         </dl>
-        <button type="button" className="link" onClick={() => setDraft({ allergies: patient.allergies ?? '', chronicNotes: patient.chronicNotes ?? '', bloodGroup: patient.bloodGroup ?? '' })}>Edit allergies and conditions</button>
+        <button type="button" className="link" onClick={() => setDraft({ allergies: patient.allergies ?? '', chronicNotes: patient.chronicNotes ?? '', bloodGroup: patient.bloodGroup ?? '' })}><Pencil />Edit allergies and conditions</button>
       </section>
     )
   }
@@ -92,7 +117,7 @@ function MedicalInfo({ patient }: { patient: PatientProfile }) {
       <div className="narrow"><BloodGroupField value={draft.bloodGroup} onChange={(bloodGroup) => setDraft({ ...draft, bloodGroup })} /></div>
       {save.error && <Alert>{errorMessage(save.error)}</Alert>}
       <div className="actions">
-        <button type="submit" disabled={save.isPending}>Save</button>
+        <button type="submit" disabled={save.isPending}><Save />Save</button>
         <button type="button" className="secondary" onClick={() => setDraft(null)}>Cancel</button>
       </div>
     </form>
@@ -106,7 +131,8 @@ function Consent({ patient }: { patient: PatientProfile }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['patient', patient.id] }),
   })
   return (
-    <section className="consent">
+    <section className="card consent">
+      <MessageCircle />
       <span>{patient.whatsappConsent ? 'WhatsApp messages are on: the patient agreed.' : 'WhatsApp messages are off: no consent recorded.'}</span>
       <button type="button" className="link" disabled={change.isPending} onClick={() => change.mutate(!patient.whatsappConsent)}>
         {patient.whatsappConsent ? 'Turn off' : 'Patient agrees, turn on'}

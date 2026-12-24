@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { TriangleAlert } from 'lucide-react'
 import { useMemo } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
 import type { CreateVisit, PatientProfile, Visit, VisitDetails, VisitSaved } from '../api/types'
-import { QueryState } from '../components/ui'
+import { PageHead, QueryState } from '../components/ui'
 import { VisitFormView } from '../components/VisitFormView'
 import { personLine } from '../lib/format'
 import { emptyVisit, fromVisit, type VisitForm } from '../lib/visitForm'
@@ -49,11 +50,13 @@ function VisitEditor({ title, patient, submitLabel, initial, save }: {
   const start = useMemo(initial, [])
   return (
     <>
-      <h1>{title}</h1>
-      <p className="muted">{[patient.fullName, personLine(patient), patient.mrn].filter(Boolean).join(' · ')}</p>
+      <PageHead title={title}><p className="muted">{[patient.fullName, personLine(patient), patient.mrn].filter(Boolean).join(' · ')}</p></PageHead>
       <div className={`allergy ${patient.allergies ? 'danger' : 'muted'}`}>
-        <strong>Allergies:</strong> {patient.allergies ?? 'none recorded'}
-        {patient.chronicNotes && <div><strong>Long-term conditions:</strong> {patient.chronicNotes}</div>}
+        <TriangleAlert />
+        <div>
+          <strong>Allergies:</strong> {patient.allergies ?? 'none recorded'}
+          {patient.chronicNotes && <div><strong>Long-term conditions:</strong> {patient.chronicNotes}</div>}
+        </div>
       </div>
       <VisitFormView initial={start} submitLabel={submitLabel} onSave={async (details) => {
         const saved = await save(details)

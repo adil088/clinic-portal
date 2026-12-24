@@ -1,8 +1,10 @@
+import { LoaderCircle, LogIn } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { errorMessage, login } from '../api/client'
 import { useSession } from '../api/session'
 import type { TwoStepChallenge } from '../api/types'
+import { AuthLayout } from '../components/AuthLayout'
 import { CheckedField } from '../components/CheckedField'
 import { Alert, Field } from '../components/ui'
 import { rules } from '../lib/rules'
@@ -36,22 +38,23 @@ export function LoginPage() {
   }
 
   if (challenge) {
-    return <main className="login"><TwoStep challenge={challenge} onBack={(reason) => { setChallenge(null); setError(reason ?? null) }} /></main>
+    return <AuthLayout><TwoStep challenge={challenge} onBack={(reason) => { setChallenge(null); setError(reason ?? null) }} /></AuthLayout>
   }
 
   return (
-    <main className="login">
+    <AuthLayout>
       <form className="card" onSubmit={submit}>
-        <h1>Clinic Portal</h1>
+        <h1>Welcome back</h1>
+        <p>Sign in to continue to your clinic.</p>
         {session.status === 'signedOut' && session.notice && !error && <Alert kind="success">{session.notice}</Alert>}
         {error && <Alert>{error}</Alert>}
         <CheckedField label="Email" rule={rules.email} type="email" autoComplete="username" required autoFocus value={email} onChange={setEmail} />
-        <Field label="Password">
+        <Field label="Password" required>
           {(p) => <input {...p} type="password" autoComplete="current-password" required maxLength={200} value={password} onChange={(e) => setPassword(e.target.value)} />}
         </Field>
-        <button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        <button type="submit" disabled={busy}>{busy ? <LoaderCircle className="spin" /> : <LogIn />}{busy ? 'Signing in…' : 'Sign in'}</button>
         <p className="after"><Link to="/forgot-password" state={{ email }}>Forgot password?</Link></p>
       </form>
-    </main>
+    </AuthLayout>
   )
 }

@@ -31,8 +31,8 @@ export default defineConfig({
       manifest: {
         name: 'Clinic Portal',
         short_name: 'Clinic',
-        theme_color: '#1f5f8b',
-        background_color: '#f4f6f8',
+        theme_color: '#123b63',
+        background_color: '#eaf5f7',
         display: 'standalone',
         icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
       },

@@ -73,7 +73,7 @@ export function CheckedField({ label, hint, className, inputClass, rule, error, 
     onInvalid: () => setLeft(true),
   }
   return (
-    <Field label={label} hint={hint} className={className} error={note ?? (left ? final : problem(rule, text, false)) ?? error}>
+    <Field label={label} required={input.required} hint={hint} className={className} error={note ?? (left ? final : problem(rule, text, false)) ?? error}>
       {(p) => rows
         ? <textarea {...p} {...props as object} rows={rows} />
         : prefix ? <div className="prefixed"><span aria-hidden="true">{prefix}</span><input {...p} {...props} /></div> : <input {...p} {...props} />}

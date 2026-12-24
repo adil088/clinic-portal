@@ -1,12 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Check, CheckCheck, CircleSlash, CircleX, Clock, Mail, MessageCircle, MessageSquareText, RefreshCw, Send, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { api, errorMessage } from '../api/client'
 import type { Message, MessageStatus, Page } from '../api/types'
-import { Alert, Field, Pager, QueryState } from '../components/ui'
+import { Alert, Empty, Field, PageHead, Pager, QueryState, Tag, Tile } from '../components/ui'
 import { formatDateTime } from '../lib/format'
 
 const STATUS: Record<MessageStatus, string> = {
   FAILED: 'Failed', SKIPPED: 'Not sent', PENDING: 'Waiting', SENDING: 'Sending', SENT: 'Sent', DELIVERED: 'Delivered', READ: 'Read',
+}
+const LOOK: Record<MessageStatus, ['good' | 'bad' | 'wait' | 'quiet', LucideIcon]> = {
+  FAILED: ['bad', CircleX], SKIPPED: ['wait', CircleSlash], PENDING: ['quiet', Clock], SENDING: ['quiet', Send],
+  SENT: ['good', Check], DELIVERED: ['good', CheckCheck], READ: ['good', CheckCheck],
 }
 const CHANNEL = { WHATSAPP: 'WhatsApp', SMS: 'SMS', EMAIL: 'Email' }
 const TEMPLATE: Record<string, string> = {
@@ -29,8 +34,7 @@ export function MessagesPage() {
   })
   return (
     <>
-      <h1>Messages</h1>
-      <p className="muted">What was sent to patients and doctors. The text and most of the number are hidden for privacy.</p>
+      <PageHead title="Messages"><p className="muted">What was sent to patients and doctors. The text and most of the number are hidden for privacy.</p></PageHead>
       <div className="filters">
         <Field label="Show">
           {(p) => (
@@ -42,7 +46,7 @@ export function MessagesPage() {
         </Field>
       </div>
       <QueryState query={query} />
-      {query.data?.items.length === 0 && <p className="muted" role="status">{status === 'FAILED' ? 'No failed messages.' : 'No messages here.'}</p>}
+      {query.data?.items.length === 0 && <Empty icon={MessageSquareText}>{status === 'FAILED' ? 'No failed messages.' : 'No messages here.'}</Empty>}
       {!!query.data?.items.length && <ul className="list">{query.data.items.map((m) => <MessageRow key={m.id} message={m} />)}</ul>}
       {query.data && <Pager page={page} totalPages={query.data.totalPages} onChange={setPage} previous="Newer" next="Older" />}
     </>
@@ -61,13 +65,14 @@ function MessageRow({ message: m }: { message: Message }) {
   const result = resend.data
   return (
     <li className="entry">
-      <div>
+      <Tile icon={m.channel === 'EMAIL' ? Mail : MessageCircle} />
+      <div className="main">
         <span><strong>{TEMPLATE[m.template] ?? m.template}</strong> <span className="muted">to {m.recipient}, {CHANNEL[m.channel]}</span></span>
-        <span className="muted">{STATUS[m.status]} · {formatDateTime(m.createdAt)}</span>
+        <span className="muted"><Tag icon={LOOK[m.status][1]} tone={LOOK[m.status][0]}>{STATUS[m.status]}</Tag> {formatDateTime(m.createdAt)}</span>
         {reason(m) && <span>{reason(m)}</span>}
       </div>
       {(m.status === 'FAILED' || m.status === 'SKIPPED') && (
-        <button type="button" className="link" disabled={resend.isPending} onClick={() => resend.mutate()}>Send again</button>
+        <button type="button" className="link" disabled={resend.isPending} onClick={() => resend.mutate()}><RefreshCw />Send again</button>
       )}
       {resend.error && <div className="below"><Alert>{errorMessage(resend.error)}</Alert></div>}
       {result?.status === 'SKIPPED' && <div className="below"><Alert kind="warning">Still not sent. {reason(result)}.</Alert></div>}

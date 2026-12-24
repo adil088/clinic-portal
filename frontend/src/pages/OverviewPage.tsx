@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
+import { BriefcaseMedical, ClipboardList, IndianRupee, MessageCircle, Stethoscope, UsersRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
 import type { ClinicSummary } from '../api/types'
 import { Bars, Stat } from '../components/figures'
-import { Field, QueryState } from '../components/ui'
+import { Field, PageHead, QueryState } from '../components/ui'
 import { formatRupees, today } from '../lib/format'
 
 export function OverviewPage() {
@@ -20,7 +21,7 @@ export function OverviewPage() {
   const s = enabled ? query.data : undefined
   return (
     <>
-      <h1>Overview</h1>
+      <PageHead title="Overview"><p className="muted">How the clinic is doing.</p></PageHead>
       <div className="filters">
         <Field label="From">{(p) => <input {...p} type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />}</Field>
         <Field label="To" error={badRange ? 'Must not be before From' : undefined}>{(p) => <input {...p} type="date" required value={to} onChange={(e) => setTo(e.target.value)} />}</Field>
@@ -29,16 +30,16 @@ export function OverviewPage() {
       {s && (
         <>
           <dl className="stats">
-            <Stat label="Visits" value={s.totalVisits} />
-            <Stat label="Patients" value={s.uniquePatients} />
-            <Stat label="Consultation fees" value={formatRupees(s.consultationFees)} />
+            <Stat icon={Stethoscope} label="Visits" value={s.totalVisits} />
+            <Stat icon={UsersRound} label="Patients" value={s.uniquePatients} />
+            <Stat icon={IndianRupee} label="Consultation fees" value={formatRupees(s.consultationFees)} />
           </dl>
           {s.totalVisits === 0 && <p>No visits in this period. If the clinic is new, <Link to="/staff">add its doctors</Link> first.</p>}
           <div className="columns">
-            <Bars title="Doctors" unit="Visits" extra={['Patients', 'Fees']}
+            <Bars icon={BriefcaseMedical} title="Doctors" unit="Visits" extra={['Patients', 'Fees']}
               rows={s.doctors.map((d) => ({ key: d.doctorId, name: d.doctorName, count: d.visits, extra: [d.uniquePatients, formatRupees(d.fees)] }))} />
-            <Bars title="Top diagnoses" unit="Cases" rows={s.topDiagnoses} />
-            <Bars title="WhatsApp messages" unit="Messages" rows={[
+            <Bars icon={ClipboardList} title="Top diagnoses" unit="Cases" rows={s.topDiagnoses} />
+            <Bars icon={MessageCircle} title="WhatsApp messages" unit="Messages" rows={[
               { name: 'Sent', count: s.whatsapp.sent },
               { name: 'Delivered', count: s.whatsapp.delivered },
               { name: 'Failed', count: s.whatsapp.failed },

@@ -82,7 +82,7 @@ wait for the next.
 6. Click **Add clinic**.
 7. Give the clinic admin the web address, their email and the password.
 
-To try it yourself, click **Sign out** at the top and continue as the clinic admin.
+To try it yourself, click **Sign out** and continue as the clinic admin.
 
 **Suspend** stops everybody at a clinic from signing in. Nothing is deleted, and **Activate** brings it back.
 
@@ -118,8 +118,8 @@ The **Overview** page is empty until the first visits are recorded.
 
 When someone leaves, click **Disable** next to their name. Their records stay.
 
-**Doctors, before the first prescription:** click your name at the top, and under **Signature** upload a photo of your
-signature on white paper, cropped to the signature. It is printed on new prescriptions.
+**Doctors, before the first prescription:** click your name (bottom left; on a phone, the circle with your
+initials at the top), and under **Signature** upload a photo of your signature on white paper, cropped to the signature. It is printed on new prescriptions.
 
 ## Step 6: Register a patient
 
@@ -193,7 +193,7 @@ cancelled.
 
 | I want to | Do this |
 | --- | --- |
-| Change my password | Click your name at the top, **Change password**. You are signed out everywhere |
+| Change my password | Click your name, **Change password**. You are signed out everywhere |
 | Sign in after forgetting my password | **Forgot password?** on the sign-in page. A code comes by email and is valid for 10 minutes |
 | Sign in without my phone (admins) | Enter a recovery code instead of the 6 digits. Each works once |
 | Move to a new phone (admins) | Click your name, enter a current or recovery code, **Set up again** |

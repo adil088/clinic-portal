@@ -386,7 +386,7 @@ test('super admin adds a clinic, its admin adds staff, and access can be taken a
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
 
   // a new phone: the account page starts the setup again
-  await page.getByRole('link', { name: 'Neha Shah, account' }).click()
+  await page.getByRole('link', { name: /Neha Shah .*account/ }).click()
   await expect(page.getByText('10 recovery codes are left')).toBeVisible()
   await page.getByLabel('Current code').fill(recovery)
   await noSideScroll(page)
@@ -516,7 +516,7 @@ test('clinic admin changes settings and follows up messages; doctor sets signatu
   await page.getByRole('button', { name: 'Sign out' }).click()
 
   await signIn(page, doctor)
-  await page.getByRole('link', { name: 'Dr. Asha Mehta, account' }).click()
+  await page.getByRole('link', { name: /Dr\. Asha Mehta .*account/ }).click()
   await page.getByLabel('Consultation fee (₹)').fill('500')
   await page.getByRole('button', { name: 'Save details' }).click()
   await expect(page.getByText('Doctor details saved')).toBeVisible()
@@ -548,7 +548,7 @@ test('clinic admin changes settings and follows up messages; doctor sets signatu
   await page.getByLabel('Email').fill(doctor)
   await page.getByLabel('Password').fill('Another#54321')
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('link', { name: 'Dr. Asha Mehta, account' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Dr\. Asha Mehta .*account/ })).toBeVisible()
 })
 
 test('a forgotten password is replaced with an emailed code, even after too many wrong tries', async ({ page, request }, info) => {

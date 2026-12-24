@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { BellOff, BellRing, CalendarClock } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client'
 import { useSession } from '../api/session'
 import type { Page, Reminder, ReminderStatus } from '../api/types'
-import { Alert, Field, Pager, QueryState } from '../components/ui'
+import { Alert, Avatar, Empty, Field, PageHead, Pager, QueryState } from '../components/ui'
 import { formatDateTime, formatDay, toLocalInput } from '../lib/format'
 
 /** In the order of the menu. */
@@ -58,8 +59,7 @@ export function RemindersPage() {
 
   return (
     <>
-      <h1>Reminders</h1>
-      <p className="muted">Follow-up messages that go to patients on WhatsApp.</p>
+      <PageHead title="Reminders"><p className="muted">Follow-up messages that go to patients on WhatsApp.</p></PageHead>
       {count > 0 && view !== 'RESCHEDULE_REQUESTED' && (
         <Alert kind="warning">
           <button type="button" className="link" onClick={() => {
@@ -86,7 +86,7 @@ export function RemindersPage() {
       </div>
       {!badRange && <QueryState query={query} />}
       {!badRange && query.data && (query.data.items.length === 0
-        ? <p className="muted" role="status">{VIEWS[view].empty}{(from || to) && ' in this period'}.</p>
+        ? <Empty icon={BellRing}>{VIEWS[view].empty}{(from || to) && ' in this period'}.</Empty>
         : <ul className="list">{query.data.items.map((r) => <ReminderRow key={r.id} reminder={r} isDoctor={isDoctor} />)}</ul>)}
       {!badRange && query.data && <Pager page={page} totalPages={query.data.totalPages} onChange={setPage} />}
     </>
@@ -122,7 +122,8 @@ function ReminderRow({ reminder: r, isDoctor }: { reminder: Reminder; isDoctor: 
 
   return (
     <li className="entry">
-      <div>
+      <Avatar name={r.patientName} />
+      <div className="main">
         <span>
           <strong>{isDoctor ? <Link to={`/patients/${r.patientId}`}>{r.patientName}</Link> : r.patientName}</strong>{' '}
           <a href={`tel:${r.patientPhone}`}>{r.patientPhone}</a>
@@ -138,12 +139,12 @@ function ReminderRow({ reminder: r, isDoctor }: { reminder: Reminder; isDoctor: 
             setTimeError(undefined)
             change.reset()
             setMode('time')
-          }}>{r.sentAt || !open ? 'Send another' : 'Change time'}</button>
-          {open && <button type="button" className="link" onClick={() => { change.reset(); setMode('cancel') }}>Cancel reminder</button>}
+          }}><CalendarClock />{r.sentAt || !open ? 'Send another' : 'Change time'}</button>
+          {open && <button type="button" className="link" onClick={() => { change.reset(); setMode('cancel') }}><BellOff />Cancel reminder</button>}
         </div>
       )}
       {mode === 'time' && (
-        <form className="below" onSubmit={saveTime} noValidate>
+        <form className="below panel" onSubmit={saveTime} noValidate>
           <Field label="Send at" error={timeError} hint={`The message still names ${formatDay(r.dueDate)} as the due date`}>
             {(p) => <input {...p} type="datetime-local" className="narrow" autoFocus value={time} onChange={(e) => { setTime(e.target.value); setTimeError(e.target.value > '1900' ? timeProblem(e.target.value) : undefined) }} />}
           </Field>
@@ -154,7 +155,7 @@ function ReminderRow({ reminder: r, isDoctor }: { reminder: Reminder; isDoctor: 
         </form>
       )}
       {mode === 'cancel' && (
-        <div className="below">
+        <div className="below panel">
           <p>No reminder will be sent to {r.patientName}.</p>
           <div className="actions">
             <button type="button" autoFocus disabled={change.isPending} onClick={() => change.mutate({ action: 'CANCEL' })}>Yes, cancel it</button>
