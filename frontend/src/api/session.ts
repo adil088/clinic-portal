@@ -10,7 +10,7 @@ const REFRESH_KEY = 'clinic-portal.refresh'
 export type Session =
   | { status: 'loading' }
   | { status: 'offline' } // a stored login exists, but the server could not be reached
-  | { status: 'signedOut' }
+  | { status: 'signedOut'; notice?: string } // the notice is shown on the sign-in page
   | { status: 'signedIn'; accessToken: string; user: UserInfo }
 
 let session: Session = { status: 'loading' }
@@ -36,9 +36,9 @@ export function signedIn(tokens: TokenResponse) {
   setSession({ status: 'signedIn', accessToken: tokens.accessToken, user: tokens.user })
 }
 
-export function signedOut() {
+export function signedOut(notice?: string) {
   localStorage.removeItem(REFRESH_KEY)
-  setSession({ status: 'signedOut' })
+  setSession({ status: 'signedOut', notice })
   signOutListeners.forEach((l) => l())
 }
 

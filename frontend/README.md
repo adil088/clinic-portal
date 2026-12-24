@@ -11,8 +11,8 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-Sign in as a doctor or receptionist of a clinic. Admin screens are not built yet, so create the clinic and its users
-in Swagger. Set `API_URL` if the backend is not on http://localhost:8080.
+Sign in as the super admin (see the backend README) to add a clinic, then as its admin to add doctors and
+receptionists. Set `API_URL` if the backend is not on http://localhost:8080.
 
 ## Test
 

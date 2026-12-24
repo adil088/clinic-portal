@@ -64,3 +64,5 @@ export const formatMonth = (value: string) => month.format(new Date(`${value}-01
 
 const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
 export const formatRupees = (amount: number) => rupees.format(amount)
+
+export const formatHour = (hour: number) => `${hour % 12 || 12} ${hour < 12 ? 'am' : 'pm'}`
