@@ -48,6 +48,7 @@ There are no defaults for these, so a missing one stops the app at startup:
 - Register every template of the `message_template` table with Meta, in English and Hindi, under its
   `provider_template` name. Prescription and report templates need a document header; the follow-up templates can
   have quick-reply buttons.
+- The proxy must pass the original `Host` header on, or browser calls are rejected as cross-origin.
 - Point Meta's webhook at `https://<host>/webhooks/whatsapp`.
 
 ## How it fits together

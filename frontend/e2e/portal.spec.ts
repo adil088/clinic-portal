@@ -1,0 +1,187 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+
+const PASSWORD = 'ChangeMe#12345'
+const API = 'http://localhost:18080/api/v1'
+
+async function call(request: APIRequestContext, method: 'POST', path: string, data: object, token?: string) {
+  const response = await request.fetch(API + path, { method, data, headers: token ? { Authorization: `Bearer ${token}` } : {} })
+  expect(response.ok(), `${path}: ${await response.text()}`).toBe(true)
+  return (await response.json()).data
+}
+
+/** Each test gets its own clinic. */
+async function newClinic(request: APIRequestContext) {
+  const tag = crypto.randomUUID().slice(0, 8)
+  const signIn = async (email: string) => (await call(request, 'POST', '/auth/login', { email, password: PASSWORD })).accessToken
+  const root = await signIn('admin@medconnect.local')
+  await call(request, 'POST', '/admin/clinics', {
+    clinic: { name: `Clinic ${tag}`, type: 'CLINIC' },
+    admin: { fullName: 'Admin', email: `admin-${tag}@test.local`, password: PASSWORD },
+  }, root)
+  const admin = await signIn(`admin-${tag}@test.local`)
+  const doctor = `doctor-${tag}@test.local`
+  const desk = `desk-${tag}@test.local`
+  await call(request, 'POST', '/clinic/users', { fullName: 'Dr. Asha Mehta', email: doctor, password: PASSWORD, role: 'DOCTOR', doctor: { registrationNo: 'MH-1' } }, admin)
+  await call(request, 'POST', '/clinic/users', { fullName: 'Front Desk', email: desk, password: PASSWORD, role: 'RECEPTIONIST' }, admin)
+  return { doctor, desk }
+}
+
+const newPhone = () => `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`
+
+async function signIn(page: Page, email: string) {
+  await page.goto('/')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('heading', { name: 'Patients' })).toBeVisible()
+}
+
+async function register(page: Page, phone: string, name: string, consent = true) {
+  await page.getByLabel('Search by name or phone').fill(phone)
+  await expect(page.getByText('No patient of this clinic matches')).toBeVisible()
+  await page.getByRole('link', { name: 'Register patient' }).click()
+  await expect(page.getByLabel('Mobile number')).toHaveValue(phone)
+  await page.getByLabel('Full name').fill(name)
+  await page.getByLabel('Date of birth').fill('1988-04-12')
+  await page.getByLabel('Sex').selectOption('MALE')
+  if (consent) await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Register' }).click()
+}
+
+const noSideScroll = async (page: Page) =>
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+
+test('doctor registers a patient, records a visit, and edits it', async ({ page, request }, info) => {
+  const shot = (name: string) => page.screenshot({ path: `test-results/shots/${info.project.name}-${name}.png`, fullPage: true })
+  const { doctor } = await newClinic(request)
+  await signIn(page, doctor)
+  const phone = newPhone()
+  await register(page, phone, 'Ravi Kumar')
+  await expect(page.getByRole('heading', { name: 'Ravi Kumar' })).toBeVisible()
+  await expect(page.getByText('WhatsApp messages are on')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Edit allergies and conditions' }).click()
+  await page.getByLabel('Allergies').fill('Penicillin')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.locator('dd', { hasText: 'Penicillin' })).toBeVisible()
+  await shot('patient')
+
+  await page.getByRole('link', { name: 'New visit' }).click()
+  await expect(page.getByText('Penicillin')).toBeVisible()
+  await page.getByLabel('Complaint').fill('Fever for 3 days')
+  await page.getByLabel('BP (mmHg)').fill('128/84')
+  await page.getByLabel('Add a diagnosis').fill('deng')
+  await page.getByRole('option', { name: /Dengue fever/ }).click()
+  await page.getByLabel('Add a diagnosis').fill('Dehydration')
+  await page.getByLabel('Add a diagnosis').press('Enter')
+  const first = page.getByRole('group', { name: 'Medicine 1' })
+  await first.getByRole('combobox', { name: 'Medicine' }).fill('dolo')
+  await expect(page.getByRole('option', { name: /Dolo 650/ })).toBeVisible()
+  await first.getByRole('combobox', { name: 'Medicine' }).press('ArrowDown')
+  await first.getByRole('combobox', { name: 'Medicine' }).press('Enter')
+  await expect(first.getByRole('combobox', { name: 'Medicine' })).toHaveValue('Dolo 650 (650 mg)')
+  await first.getByLabel('Dose').fill('1 tablet')
+
+  // a half-filled medicine is refused and the first problem gets the focus
+  await page.getByRole('button', { name: 'Save visit' }).click()
+  await expect(first.getByLabel('Frequency')).toBeFocused()
+  await first.getByLabel('Frequency').fill('1-0-1')
+  await first.getByLabel('When').selectOption('AFTER_FOOD')
+  await first.getByLabel('Days').fill('20')
+  await expect(page.locator('[aria-invalid="true"]')).toHaveCount(0)
+  await noSideScroll(page)
+  await shot('visit-form')
+  await page.getByRole('button', { name: 'Save visit' }).click()
+
+  await expect(page.getByText('on its way to the patient on WhatsApp')).toBeVisible()
+  await expect(page.getByText('Follow-up reminder:')).toBeVisible()
+  await expect(page.getByText('Dengue fever, Dehydration')).toBeVisible()
+  await expect(page.getByText('Dolo 650 (650 mg)')).toBeVisible()
+  await noSideScroll(page)
+  await shot('visit')
+
+  const link = page.waitForResponse((r) => r.url().endsWith('/pdf'))
+  const popup = page.waitForEvent('popup')
+  await page.getByRole('button', { name: 'Open PDF' }).click()
+  await popup
+  const pdf = await request.get((await (await link).json()).data.url)
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-')
+
+  await page.getByRole('link', { name: 'Edit visit' }).click()
+  await expect(page.getByLabel('Complaint')).toHaveValue('Fever for 3 days')
+  await page.getByLabel('Days').fill('10')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(page.getByRole('heading', { name: 'Prescription (revised)' })).toBeVisible()
+  await expect(page.getByText('10 days')).toBeVisible()
+
+  await page.getByRole('link', { name: 'Patients' }).click()
+  await page.getByLabel('Search by name or phone').fill('ravi')
+  await page.getByRole('link', { name: /Ravi Kumar/ }).click()
+  await expect(page.getByRole('link', { name: /Dengue fever/ })).toHaveCount(1)
+})
+
+test('stays signed in after a reload and in a second tab, and signs out everywhere', async ({ page, context, request }) => {
+  const { doctor } = await newClinic(request)
+  await page.goto('/')
+  await page.getByLabel('Email').fill(doctor)
+  await page.getByLabel('Password').fill('wrong-password')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('alert')).toContainText('Email or password is wrong')
+  await signIn(page, doctor)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Patients' })).toBeVisible()
+  const second = await context.newPage()
+  // both tabs refresh at once: each refresh token works only once, so they have to take turns
+  await Promise.all([second.goto('/'), page.reload()])
+  await expect(second.getByRole('heading', { name: 'Patients' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Patients' })).toBeVisible()
+  await second.getByRole('button', { name: 'Sign out' }).click()
+  await expect(page.getByLabel('Email')).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel('Email')).toBeVisible()
+})
+
+test('an unsaved visit is protected, and failures keep the text', async ({ page, request }) => {
+  const { doctor } = await newClinic(request)
+  await signIn(page, doctor)
+  await register(page, newPhone(), 'Sita Devi', false)
+  await page.getByRole('link', { name: 'New visit' }).click()
+  await page.getByLabel('Complaint').fill('खांसी')
+  await page.getByRole('button', { name: 'Save visit' }).click()
+  await expect(page.getByText('Use English letters')).toBeVisible()
+  await page.getByLabel('Complaint').fill('Cough')
+
+  await page.getByRole('link', { name: 'Patients' }).click()
+  await page.getByRole('button', { name: 'Keep writing' }).click()
+  await expect(page.getByLabel('Complaint')).toHaveValue('Cough')
+
+  await page.route('**/api/v1/visits', (route) => route.abort())
+  await page.getByRole('button', { name: 'Save visit' }).click()
+  await expect(page.getByText('Cannot reach the server')).toBeVisible()
+  await expect(page.getByLabel('Complaint')).toHaveValue('Cough')
+  await page.unroute('**/api/v1/visits')
+
+  // an expired access token is renewed in the background
+  let expired = false
+  await page.route('**/api/v1/visits', (route) => {
+    if (expired) return route.continue()
+    expired = true
+    return route.fulfill({ status: 401, json: { success: false, error: { code: 'UNAUTHORIZED', message: 'expired' } } })
+  })
+  const medicine = page.getByRole('group', { name: 'Medicine 1' })
+  await medicine.getByRole('combobox', { name: 'Medicine' }).fill('Honey')
+  await medicine.getByLabel('Frequency').fill('sos')
+  await medicine.getByLabel('Days').fill('3')
+  await page.getByRole('button', { name: 'Save visit' }).click()
+  await expect(page.getByText('was not sent on WhatsApp')).toBeVisible()
+})
+
+test('receptionist registers patients but sees no medical data', async ({ page, request }) => {
+  const { desk } = await newClinic(request)
+  await signIn(page, desk)
+  await register(page, newPhone(), 'Desk Patient')
+  await expect(page.getByText('Desk Patient is registered as CLN-000001')).toBeVisible()
+  await page.getByLabel('Search by name or phone').fill('desk')
+  await expect(page.getByText('CLN-000001', { exact: false }).last()).toBeVisible()
+  await expect(page.getByRole('link', { name: /Desk Patient/ })).toHaveCount(0)
+})

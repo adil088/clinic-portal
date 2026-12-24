@@ -1,0 +1,20 @@
+# Throwaway services for the browser tests, on their own ports and without volumes.
+name: clinic-portal-e2e
+services:
+  postgres:
+    image: postgres:16
+    environment: { POSTGRES_DB: medconnect, POSTGRES_USER: medconnect, POSTGRES_PASSWORD: medconnect }
+    ports: ["127.0.0.1:15433:5432"]
+    healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "medconnect"], interval: 1s, retries: 60 }
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:16380:6379"]
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment: { RABBITMQ_DEFAULT_USER: medconnect, RABBITMQ_DEFAULT_PASS: medconnect }
+    ports: ["127.0.0.1:15673:5672"]
+    healthcheck: { test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"], interval: 2s, retries: 60 }
+  s3:
+    image: rustfs/rustfs:1.1.0
+    environment: { RUSTFS_ACCESS_KEY: medconnect, RUSTFS_SECRET_KEY: medconnect-secret, RUSTFS_REGION: ap-south-1 }
+    ports: ["127.0.0.1:19000:9000"]

@@ -27,6 +27,7 @@ public class Medicine {
     private String manufacturer;
 
     public String displayName() {
-        return strength == null || brandName.contains(strength) ? brandName : brandName + " " + strength;
+        // in brackets, because brands often end in a number: "Dolo 650 (650 mg)"
+        return strength == null || strength.isBlank() ? brandName : brandName + " (" + strength + ")";
     }
 }

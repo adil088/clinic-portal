@@ -1,0 +1,87 @@
+import { describe, expect, test } from 'vitest'
+import { age, indianMobile, isPrintable, today } from './format'
+import { emptyItem, emptyVisit, toRequest, validateVisit, type VisitForm } from './visitForm'
+
+const DAY = '2026-12-24'
+const visit = (changes: Partial<VisitForm>): VisitForm => ({ ...emptyVisit('NEW'), chiefComplaint: 'Fever', ...changes })
+const item = (changes: object) => ({
+  ...emptyItem(),
+  medicine: { id: 1, text: 'Crocin (500 mg)' },
+  frequency: '1-0-1',
+  days: '5',
+  ...changes,
+})
+
+describe('format', () => {
+  const now = new Date(2026, 11, 24, 1, 0)
+
+  test('age in days, months and years', () => {
+    expect(age('2026-12-20', now)).toBe('4 days')
+    expect(age('2026-11-25', now)).toBe('29 days')
+    expect(age('2026-11-24', now)).toBe('1 month')
+    expect(age('2022-01-10', now)).toBe('59 months')
+    expect(age('1988-12-25', now)).toBe('37 years')
+    expect(age('1988-12-24', now)).toBe('38 years')
+  })
+
+  test('today is the local day', () => expect(today(now)).toBe(DAY))
+
+  test('mobile numbers', () => {
+    for (const ok of ['9876543210', '+91 98765-43210', '09876543210', '919876543210']) {
+      expect(indianMobile(ok)).toBe('9876543210')
+    }
+    for (const bad of ['', '98765', '1234567890', 'Ravi']) expect(indianMobile(bad)).toBeNull()
+  })
+
+  test('text the PDF font cannot draw', () => {
+    expect(isPrintable('Ravi – “½ tablet”\nafter food')).toBe(true)
+    expect(isPrintable('रवि')).toBe(false)
+  })
+})
+
+describe('visit form', () => {
+  test('blank medicine rows are ignored, half-filled ones are errors', () => {
+    expect(validateVisit(visit({}), DAY)).toEqual({})
+    expect(toRequest(visit({})).prescription).toBeNull()
+    const half = { ...emptyItem(), dosage: '1 tablet' }
+    expect(Object.keys(validateVisit(visit({ items: [half] }), DAY))).toEqual([
+      `item-${half.key}-medicine`,
+      `item-${half.key}-frequency`,
+      `item-${half.key}-days`,
+    ])
+  })
+
+  test('an empty visit cannot be saved', () => {
+    expect(validateVisit(visit({ chiefComplaint: ' ' }), DAY)).toHaveProperty('chiefComplaint')
+  })
+
+  test('limits and formats', () => {
+    const errors = validateVisit(visit({ bp: '120', tempF: '38', pulse: '7.5', followUpDate: '2026-12-23' }), DAY)
+    expect(Object.keys(errors).sort()).toEqual(['bp', 'followUpDate', 'pulse', 'tempF'])
+    expect(validateVisit(visit({ followUpDate: '2026-12-23' }), DAY, '2026-12-23')).toEqual({})
+    for (const days of ['', '0', '2.5', '366', 'x']) {
+      expect(Object.keys(validateVisit(visit({ items: [item({ days })] }), DAY))).toHaveLength(1)
+    }
+    for (const frequency of ['sos', '½-0-½', '1-1-1-1']) {
+      expect(validateVisit(visit({ items: [item({ frequency })] }), DAY)).toEqual({})
+    }
+  })
+
+  test('the request sends an id or free text, never both', () => {
+    const request = toRequest(
+      visit({
+        diagnoses: [{ id: 7, text: 'Dengue fever' }, { id: null, text: ' Viral? ' }],
+        items: [item({}), item({ medicine: { id: null, text: 'Home mix' }, frequency: 'sos' })],
+      }),
+    )
+    expect(request.diagnoses).toEqual([
+      { diseaseId: 7, freeText: null, primary: true },
+      { diseaseId: null, freeText: 'Viral?', primary: false },
+    ])
+    expect(request.prescription?.items).toMatchObject([
+      { medicineId: 1, medicineName: null, durationDays: 5 },
+      { medicineId: null, medicineName: 'Home mix', frequency: 'SOS' },
+    ])
+    expect(request.vitals).toBeNull()
+  })
+})
