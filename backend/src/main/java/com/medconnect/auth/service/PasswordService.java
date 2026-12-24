@@ -39,17 +39,17 @@ public class PasswordService {
     public void sendResetOtp(String email) {
         String normalized = UserService.normalizeEmail(email);
         if (rateLimiter.hit("otp-request:" + normalized, OTP_TTL) > MAX_OTP_REQUESTS) return;
-        users.findByEmail(normalized).filter(u -> u.getStatus() == UserStatus.ACTIVE).ifPresent(user -> {
-            String otp = "%06d".formatted(random.nextInt(1_000_000));
-            redis.opsForValue().set(otpKey(normalized), passwordEncoder.encode(otp), OTP_TTL);
+        // the slow hashing is done for unknown emails too, or the response time would tell them apart
+        String otp = "%06d".formatted(random.nextInt(1_000_000));
+        redis.opsForValue().set(otpKey(normalized), passwordEncoder.encode(otp), OTP_TTL);
+        users.findByEmail(normalized).filter(u -> u.getStatus() == UserStatus.ACTIVE).ifPresent(user ->
             mail.sendAsync(normalized, "Password reset code",
                     "Your password reset code is " + otp + ". It is valid for 10 minutes.\n\n"
-                            + "If you did not ask for it, ignore this email.");
-        });
+                            + "If you did not ask for it, ignore this email."));
     }
 
     @Transactional
-    public void resetPassword(String email, String otp, String newPassword) {
+    public void resetPassword(String email, String otp, String newPassword, String ip) {
         String normalized = UserService.normalizeEmail(email);
         // counted per email, not per code, so asking for new codes does not buy more guesses
         if (rateLimiter.hit("otp-attempt:" + normalized, OTP_TTL) > MAX_OTP_ATTEMPTS) {
@@ -64,6 +64,7 @@ public class PasswordService {
             throw BusinessException.badRequest("The code is wrong or has expired");
         }
         users.findByEmail(normalized).ifPresent(user -> setPassword(user, newPassword));
+        AuthService.clearLoginFailures(rateLimiter, normalized, ip);
     }
 
     @Transactional

@@ -49,11 +49,25 @@ public class AuthService {
         dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
+    private static String perSource(String email, String ip) {
+        return "login:" + email + ":" + ip;
+    }
+
+    private static String perAccount(String email) {
+        return "login:" + email;
+    }
+
+    /** For someone who has just proved that the mailbox is theirs. */
+    static void clearLoginFailures(RateLimiter limiter, String email, String ip) {
+        limiter.reset(perSource(email, ip));
+        limiter.reset(perAccount(email));
+    }
+
     @Transactional
     public TokenResponse login(String email, String password, String ip) {
         String normalized = UserService.normalizeEmail(email);
-        String perSource = "login:" + normalized + ":" + ip;
-        String perAccount = "login:" + normalized;
+        String perSource = perSource(normalized, ip);
+        String perAccount = perAccount(normalized);
         int max = props.security().maxLoginFailures();
         // the per-account limit is higher, so one stranger cannot easily lock a doctor out
         if (rateLimiter.count(perSource) >= max || rateLimiter.count(perAccount) >= max * 10L) {

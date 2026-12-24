@@ -49,8 +49,8 @@ public class AuthController {
     }
 
     @PostMapping("/reset-password")
-    ApiResponse<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest req) {
-        passwordService.resetPassword(req.email(), req.otp(), req.newPassword());
+    ApiResponse<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest req, HttpServletRequest http) {
+        passwordService.resetPassword(req.email(), req.otp(), req.newPassword(), http.getRemoteAddr());
         return ApiResponse.ok();
     }
 

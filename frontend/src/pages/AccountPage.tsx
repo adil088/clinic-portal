@@ -1,9 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
 import { api, errorMessage } from '../api/client'
 import { signedOut, useSession } from '../api/session'
 import type { DoctorProfile } from '../api/types'
-import { DoctorFields, PASSWORD_RULE, readDoctor } from '../components/adminFields'
+import { DoctorFields, NewPasswordFields, readDoctor } from '../components/adminFields'
 import { Alert, Field, QueryState } from '../components/ui'
 
 export function AccountPage() {
@@ -80,7 +79,6 @@ async function shrink(file: File): Promise<Blob> {
 }
 
 function ChangePassword() {
-  const [mismatch, setMismatch] = useState(false)
   const change = useMutation({
     mutationFn: (body: { currentPassword: string; newPassword: string }) => api.post('/auth/change-password', body),
     // the server ends every session of this user, this one included
@@ -90,19 +88,13 @@ function ChangePassword() {
     <form className="card" onSubmit={(e) => {
       e.preventDefault()
       const form = new FormData(e.currentTarget)
-      const newPassword = String(form.get('new'))
-      const same = newPassword === form.get('repeat')
-      setMismatch(!same)
-      if (same) change.mutate({ currentPassword: String(form.get('current')), newPassword })
+      change.mutate({ currentPassword: String(form.get('current')), newPassword: String(form.get('new')) })
     }}>
       <h2>Change password</h2>
       <p className="muted">You will be signed out on all devices.</p>
       <div className="grid">
         <Field label="Current password">{(p) => <input {...p} name="current" type="password" required autoComplete="current-password" />}</Field>
-        <Field label="New password" hint="At least 10 characters">{(p) => <input {...p} {...PASSWORD_RULE} name="new" type="password" autoComplete="new-password" />}</Field>
-        <Field label="Repeat new password" error={mismatch ? 'The two new passwords differ' : undefined}>
-          {(p) => <input {...p} name="repeat" type="password" required autoComplete="new-password" onChange={() => setMismatch(false)} />}
-        </Field>
+        <NewPasswordFields />
       </div>
       {change.error && <Alert>{errorMessage(change.error)}</Alert>}
       <button type="submit" disabled={change.isPending}>Change password</button>
