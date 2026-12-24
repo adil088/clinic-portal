@@ -1,0 +1,67 @@
+# Runs on the server in /opt/clinic-portal; remote.sh writes the .env files next to it.
+name: clinic-portal
+x-logs: &logs
+  driver: awslogs
+  options:
+    awslogs-region: ${AWS_REGION}
+    awslogs-group: ${LOG_GROUP}
+    tag: "{{.Name}}"
+    mode: non-blocking
+
+services:
+  web:
+    image: ${REGISTRY}/clinic-portal-web:${TAG}
+    restart: always
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes: ["caddy:/data"]
+    mem_limit: 256m
+    logging: *logs
+
+  backend:
+    image: ${REGISTRY}/clinic-portal-backend:${TAG}
+    restart: always
+    stop_grace_period: 40s
+    depends_on:
+      redis: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    env_file: [{ path: app.env, format: raw }]
+    environment:
+      REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: medconnect
+      FORWARD_HEADERS_STRATEGY: native   # only the web container can reach this one
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED: "true"
+      MANAGEMENT_HEALTH_MAIL_ENABLED: "false"   # a mail problem must not make the portal look down
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 6
+      start_period: 120s
+    mem_limit: 1800m
+    logging: *logs
+
+  redis:
+    image: redis:7-alpine
+    restart: always
+    # short-lived codes and counters only: nothing here needs to survive a restart
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 12 }
+    mem_limit: 256m
+    logging: *logs
+
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    restart: always
+    hostname: rabbitmq   # its data folder is named after the host
+    env_file: [{ path: rabbitmq.env, format: raw }]
+    volumes: ["rabbitmq:/var/lib/rabbitmq"]
+    healthcheck: { test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"], interval: 5s, timeout: 10s, retries: 24 }
+    mem_limit: 700m
+    logging: *logs
+
+volumes:
+  caddy:
+  rabbitmq:
