@@ -13,13 +13,19 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.imageio.ImageIO;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class DoctorService {
+    private static final int MAX_SIGNATURE_PIXELS = 2000;
+
     private final DoctorRepository doctors;
     private final StorageService storage;
 
@@ -80,9 +86,27 @@ public class DoctorService {
         return DoctorResponse.of(doctor);
     }
 
-    private static String imageType(byte[] b) {
-        if (b.length > 8 && (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') return "png";
-        if (b.length > 3 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) return "jpeg";
+    private static String imageType(byte[] image) {
+        try (var stream = ImageIO.createImageInputStream(new ByteArrayInputStream(image))) {
+            var readers = ImageIO.getImageReaders(stream);
+            if (readers.hasNext()) {
+                var reader = readers.next();
+                try {
+                    String type = reader.getFormatName().toLowerCase(Locale.ROOT);
+                    reader.setInput(stream);
+                    // reads only the header: a tiny file can unpack to gigabytes when the PDF is made
+                    if (reader.getWidth(0) > MAX_SIGNATURE_PIXELS || reader.getHeight(0) > MAX_SIGNATURE_PIXELS) {
+                        throw BusinessException.badRequest("The signature may be at most %d pixels wide and high"
+                                .formatted(MAX_SIGNATURE_PIXELS));
+                    }
+                    if (type.equals("png") || type.equals("jpeg")) return type;
+                } finally {
+                    reader.dispose();
+                }
+            }
+        } catch (IOException e) {
+            // damaged file: same answer as for any other type
+        }
         throw BusinessException.badRequest("The signature must be a PNG or JPEG image");
     }
 }

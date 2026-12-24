@@ -30,9 +30,20 @@ npm run e2e             # terminal 2
 `npm run build` writes static files to `dist/`. Serve them with a fallback to `index.html`, and proxy `/api/` on the
 same host to the backend, keeping the original `Host` header.
 
+The build contains a Content-Security-Policy. The server should add what a page cannot set itself:
+
+```nginx
+add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+add_header Content-Security-Policy "frame-ancestors 'none'" always;
+add_header X-Content-Type-Options nosniff always;
+client_max_body_size 2m;
+limit_req_zone $binary_remote_addr zone=auth:10m rate=30r/m;   # http block; then in /api/v1/auth/:
+limit_req zone=auth burst=20 nodelay;
+```
+
 ## Good to know
 
 - **Sign-in:** the access token stays in memory; the refresh token is in `localStorage`, which any script on the page
-  could read. So load no third-party scripts, and serve a strict Content-Security-Policy.
+  could read. So load no third-party scripts, and keep the Content-Security-Policy strict.
 - **Patient data** is never cached on the device; the service worker stores only the app's own files.
 - **English letters only** in text that is printed: the PDF font has no Hindi, and the missing text would go unnoticed.

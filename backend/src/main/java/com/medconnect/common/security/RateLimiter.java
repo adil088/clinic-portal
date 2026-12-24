@@ -19,6 +19,11 @@ public class RateLimiter {
             return n
             """, Long.class);
 
+    private static final RedisScript<Long> UNDO = new DefaultRedisScript<>("""
+            if redis.call('EXISTS', KEYS[1]) == 1 then return redis.call('DECR', KEYS[1]) end
+            return 0
+            """, Long.class);
+
     private final StringRedisTemplate redis;
 
     /** Counts one hit and returns the total in the current window. */
@@ -26,9 +31,9 @@ public class RateLimiter {
         return redis.execute(INCREMENT, List.of("rate:" + key), String.valueOf(window.toMillis()));
     }
 
-    public long count(String key) {
-        String value = redis.opsForValue().get("rate:" + key);
-        return value == null ? 0 : Long.parseLong(value);
+    /** Takes one hit back, for example when the counted attempt turned out to be fine. */
+    public void undo(String key) {
+        redis.execute(UNDO, List.of("rate:" + key));
     }
 
     public void reset(String key) {

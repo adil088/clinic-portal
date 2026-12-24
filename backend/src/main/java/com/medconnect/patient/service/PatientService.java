@@ -43,7 +43,7 @@ public class PatientService {
         return PatientSummary.of(resolve(input));
     }
 
-    /** Finds the patient by id or by phone + name, links them to the clinic if needed, or registers a new one. */
+    /** Finds the patient by id or by phone + name, or registers a new one. */
     @Transactional
     public ClinicPatient resolve(PatientInput input) {
         UUID clinicId = TenantContext.requireClinicId();
@@ -59,22 +59,22 @@ public class PatientService {
         patients.lockPhone(phone);
 
         // Same phone and name but another birth date is another person, e.g. father and son.
-        Patient patient = patients.findByPhoneAndName(phone, name).stream()
-                .filter(p -> p.getDateOfBirth() == null || input.dateOfBirth() == null
-                        || p.getDateOfBirth().equals(input.dateOfBirth()))
-                .findFirst().orElseGet(() -> {
-                    Patient p = new Patient();
-                    p.setPhone(phone);
-                    p.setFullName(name);
-                    return p;
-                });
-        // An existing identity may come from another clinic: fill gaps, never overwrite.
+        var known = clinicPatients.findByPhoneAndName(clinicId, phone, name).stream()
+                .filter(cp -> cp.getPatient().getDateOfBirth() == null || input.dateOfBirth() == null
+                        || cp.getPatient().getDateOfBirth().equals(input.dateOfBirth()))
+                .findFirst();
+        Patient patient = known.map(ClinicPatient::getPatient).orElseGet(() -> {
+            Patient p = new Patient();
+            p.setPhone(phone);
+            p.setFullName(name);
+            return p;
+        });
+        // a returning patient: fill gaps, never overwrite
         if (patient.getGender() == null) patient.setGender(input.gender());
         if (patient.getDateOfBirth() == null) patient.setDateOfBirth(input.dateOfBirth());
         if (patient.getBloodGroup() == null) patient.setBloodGroup(input.bloodGroup());
         Patient saved = patients.saveAndFlush(patient);
-
-        return clinicPatients.find(clinicId, saved.getId()).orElseGet(() -> {
+        return known.orElseGet(() -> {
             ClinicPatient link = new ClinicPatient();
             link.setPatient(saved);
             link.setClinicMrn(clinicService.nextMrn(clinicId));

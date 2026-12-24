@@ -3,6 +3,7 @@ package com.medconnect.common.exception;
 import com.medconnect.common.dto.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
@@ -46,6 +47,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(PropertyReferenceException.class)
     ResponseEntity<Object> badSort(PropertyReferenceException e) {
         return respond(ErrorCode.BAD_REQUEST, "Unknown sort property");
+    }
+
+    /** Usually a page number too large for the database; logged in full because it can also be our own mistake. */
+    @ExceptionHandler(InvalidDataAccessApiUsageException.class)
+    ResponseEntity<Object> badQuery(InvalidDataAccessApiUsageException e) {
+        log.warn("Query refused", e);
+        return respond(ErrorCode.BAD_REQUEST, "Invalid request");
     }
 
     @ExceptionHandler(Exception.class)

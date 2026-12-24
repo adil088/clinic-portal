@@ -188,10 +188,16 @@ class ClinicFlowIT extends IntegrationTestBase {
         assertThat(tx.<Boolean>execute(s -> TenantContext.call(a.id(), () -> visitRepository.findById(id).isPresent()))).isTrue();
         assertThat(tx.<Boolean>execute(s -> TenantContext.call(b.id(), () -> visitRepository.findById(id).isPresent()))).isFalse();
 
-        // the same person at clinic B is the same identity, but B still sees none of A's visits
-        JsonNode atB = post("/api/v1/patients", b.reception(), patient(phone, "meena shah", false)).data();
-        assertThat(atB.path("id").asText()).isEqualTo(patientId);
-        assertThat(get("/api/v1/patients/" + patientId + "/visits", b.doctor()).data().path("totalElements").asInt()).isZero();
+        // the same person at clinic B is a separate record: B learns nothing and changes nothing at A
+        var withoutBirthDate = Map.of("phone", phone, "fullName", "meena shah");
+        JsonNode atB = post("/api/v1/patients", b.reception(), withoutBirthDate).data();
+        assertThat(atB.path("id").asText()).isNotEqualTo(patientId);
+        assertThat(atB.path("dateOfBirth").isNull()).isTrue();
+        put("/api/v1/patients/" + atB.path("id").asText(), b.reception(),
+                Map.of("phone", newPhone(), "fullName", "Changed")).data();
+        JsonNode atA = get("/api/v1/patients/" + patientId, a.doctor()).data();
+        assertThat(atA.path("phone").asText()).isEqualTo(phone);
+        assertThat(atA.path("fullName").asText()).isEqualTo("Meena Shah");
     }
 
     @Test

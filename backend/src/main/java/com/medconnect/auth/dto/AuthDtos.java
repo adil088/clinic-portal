@@ -11,17 +11,17 @@ import java.util.UUID;
 public final class AuthDtos {
     private AuthDtos() {}
 
-    public record LoginRequest(@NotBlank @Email String email, @NotBlank String password) {}
+    public record LoginRequest(@NotBlank @Email @Size(max = 150) String email, @NotBlank @Size(max = 200) String password) {}
 
-    public record RefreshRequest(@NotBlank String refreshToken) {}
+    public record RefreshRequest(@NotBlank @Size(max = 200) String refreshToken) {}
 
-    public record ForgotPasswordRequest(@NotBlank @Email String email) {}
+    public record ForgotPasswordRequest(@NotBlank @Email @Size(max = 150) String email) {}
 
-    public record ResetPasswordRequest(@NotBlank @Email String email,
-                                       @NotBlank @Pattern(regexp = "\\d{6}", message = "must be 6 digits") String otp,
+    public record ResetPasswordRequest(@NotBlank @Email @Size(max = 150) String email,
+                                       @NotBlank @Pattern(regexp = "\\d{8}", message = "must be 8 digits") String otp,
                                        @NotBlank @ValidPassword String newPassword) {}
 
-    public record ChangePasswordRequest(@NotBlank String currentPassword,
+    public record ChangePasswordRequest(@NotBlank @Size(max = 200) String currentPassword,
                                         @NotBlank @ValidPassword String newPassword) {}
 
     public record TokenResponse(String accessToken, String refreshToken, long expiresInSeconds, UserInfo user) {}
