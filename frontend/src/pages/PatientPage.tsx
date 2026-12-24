@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client'
 import type { Page, PatientProfile, VisitSummary } from '../api/types'
-import { Alert, Field, QueryState } from '../components/ui'
+import { Alert, Field, Pager, QueryState } from '../components/ui'
 import { formatDateTime, personLine, visitTypeLabel } from '../lib/format'
 
 export function PatientPage() {
@@ -46,13 +46,7 @@ function PatientView({ id }: { id: string }) {
           ))}
         </ul>
       )}
-      {visits.data && visits.data.totalPages > 1 && (
-        <div className="pager">
-          <button type="button" className="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>Newer</button>
-          <span>Page {page + 1} of {visits.data.totalPages}</span>
-          <button type="button" className="secondary" disabled={page + 1 >= visits.data.totalPages} onClick={() => setPage(page + 1)}>Older</button>
-        </div>
-      )}
+      {visits.data && <Pager page={page} totalPages={visits.data.totalPages} onChange={setPage} previous="Newer" next="Older" />}
     </>
   )
 }

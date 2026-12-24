@@ -185,3 +185,79 @@ test('receptionist registers patients but sees no medical data', async ({ page, 
   await expect(page.getByText('CLN-000001', { exact: false }).last()).toBeVisible()
   await expect(page.getByRole('link', { name: /Desk Patient/ })).toHaveCount(0)
 })
+
+test('doctor moves and cancels a reminder; reception sees who asked for a new date', async ({ page, request }, info) => {
+  const { doctor, desk } = await newClinic(request)
+  const token = (await call(request, 'POST', '/auth/login', { email: doctor, password: PASSWORD })).accessToken
+  await call(request, 'POST', '/visits', {
+    patient: { phone: newPhone(), fullName: 'Ravi Kumar', whatsappConsent: true }, visitType: 'NEW',
+    prescription: { items: [{ medicineName: 'Metformin', frequency: '1-0-1', durationDays: 30 }] },
+  }, token)
+  await signIn(page, doctor)
+  await page.getByRole('link', { name: 'Reminders' }).click()
+  // the queue worker creates the reminder a moment after the visit is saved
+  await expect(async () => {
+    await page.reload()
+    await expect(page.getByRole('link', { name: 'Ravi Kumar' })).toBeVisible({ timeout: 1500 })
+  }).toPass({ timeout: 20_000 })
+  await page.getByRole('button', { name: 'Change time' }).click()
+  await page.getByLabel('Send at').fill('2020-01-01T10:00')
+  await page.getByRole('button', { name: 'Save time' }).click()
+  await expect(page.getByText('Choose a time in the future')).toBeVisible()
+  const year = new Date().getFullYear() + 1
+  await page.getByLabel('Send at').fill(`${year}-03-05T11:30`)
+  await page.getByRole('button', { name: 'Save time' }).click()
+  await expect(page.getByText(new RegExp(`05 Mar ${year}, 11:30`))).toBeVisible()
+  await noSideScroll(page)
+  await page.screenshot({ path: `test-results/shots/${info.project.name}-reminders.png`, fullPage: true })
+
+  await page.getByRole('button', { name: 'Cancel reminder' }).click()
+  await page.getByRole('button', { name: 'Yes, cancel it' }).click()
+  await expect(page.getByText('No upcoming reminders')).toBeVisible()
+  await page.getByLabel('Show').selectOption('CANCELLED')
+  await expect(page.getByText('Cancelled by the doctor')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await signIn(page, desk)
+  await expect(page.getByRole('link', { name: 'Reports' })).toHaveCount(0)
+  await page.route('**/api/v1/reminders?*status=RESCHEDULE_REQUESTED*', (route) => route.fulfill({ json: { success: true, error: null, data: {
+    items: [{ id: 'r1', patientId: 'p1', patientName: 'Sita Devi', patientPhone: '+919876543210', doctorId: 'd1', doctorName: 'Dr. Asha Mehta',
+      visitId: 'v1', dueDate: '2026-12-30', scheduledAt: '2026-12-28T04:30:00Z', status: 'RESCHEDULE_REQUESTED', sentAt: '2026-12-28T04:31:00Z', cancelReason: null }],
+    page: 0, size: 20, totalElements: 1, totalPages: 1 } } }))
+  await page.getByRole('link', { name: 'Reminders' }).click()
+  await page.getByRole('button', { name: /1 patient asked for another date/ }).click()
+  await expect(page.getByText('Sita Devi')).toBeVisible()
+  await expect(page.getByRole('link', { name: '+919876543210' })).toHaveAttribute('href', 'tel:+919876543210')
+  await expect(page.getByRole('button', { name: 'Change time' })).toHaveCount(0)
+})
+
+test('monthly report shows the numbers and downloads', async ({ page, request }, info) => {
+  const { doctor } = await newClinic(request)
+  const token = (await call(request, 'POST', '/auth/login', { email: doctor, password: PASSWORD })).accessToken
+  const visits: [string, string, string][] = [['Ravi', 'Dengue', 'Dolo'], ['Sita', 'Dengue', 'Dolo'], ['Aman', 'Viral fever with a very long description of the findings', 'ORS']]
+  for (const [fullName, freeText, medicineName] of visits) {
+    await call(request, 'POST', '/visits', {
+      patient: { phone: newPhone(), fullName, gender: 'MALE', dateOfBirth: '1990-01-01' }, visitType: 'NEW',
+      diagnoses: [{ freeText, primary: true }], prescription: { items: [{ medicineName, frequency: 'SOS', durationDays: 3 }] },
+    }, token)
+  }
+  await signIn(page, doctor)
+  await page.getByRole('link', { name: 'Reports' }).click()
+  await expect(page.locator('.stats div', { hasText: 'Visits' }).first()).toContainText('3')
+  await expect(page.getByRole('row', { name: /Dengue/ })).toContainText('66.7%')
+  await noSideScroll(page)
+  await page.screenshot({ path: `test-results/shots/${info.project.name}-report.png`, fullPage: true })
+  for (const [button, start] of [['Download PDF', '%PDF'], ['Download Excel', 'PK']] as const) {
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: button }).click()
+    const file = await (await download).createReadStream()
+    const chunks: Buffer[] = []
+    for await (const chunk of file) chunks.push(chunk as Buffer)
+    expect(Buffer.concat(chunks).toString('latin1').startsWith(start)).toBe(true)
+  }
+  await expect(page.getByRole('button', { name: 'Recalculate' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Previous month' }).click()
+  await expect(page.getByText('No visits in this month')).toBeVisible()
+  await page.getByRole('button', { name: 'Recalculate' }).click()
+  await expect(page.getByText('The report is up to date')).toBeVisible()
+})

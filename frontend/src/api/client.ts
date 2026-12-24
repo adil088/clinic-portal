@@ -19,10 +19,9 @@ interface Envelope<T> {
   error: { code: string; message: string } | null
 }
 
-async function send<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
-  let response: Response
+async function fetchApi(method: string, path: string, body?: unknown, token?: string): Promise<Response> {
   try {
-    response = await fetch(`/api/v1${path}`, {
+    return await fetch(`/api/v1${path}`, {
       method,
       headers: {
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
@@ -34,6 +33,9 @@ async function send<T>(method: string, path: string, body?: unknown, token?: str
   } catch {
     throw new ApiError(0, 'NETWORK', 'Cannot reach the server. Check your internet connection.')
   }
+}
+
+async function readJson<T>(response: Response): Promise<T> {
   const envelope = (await response.json().catch(() => null)) as Envelope<T> | null
   if (!response.ok || !envelope?.success) {
     throw new ApiError(
@@ -44,6 +46,13 @@ async function send<T>(method: string, path: string, body?: unknown, token?: str
   }
   return envelope.data
 }
+
+async function readFile(response: Response): Promise<Blob> {
+  if (!response.ok) return readJson(response) // always throws: errors come as JSON
+  return response.blob()
+}
+
+const send = async <T>(method: string, path: string, body?: unknown) => readJson<T>(await fetchApi(method, path, body))
 
 /**
  * A refresh token works once, and using it twice ends the session. So refreshing is serialised, across
@@ -77,24 +86,26 @@ function refresh(staleToken: string | null): Promise<void> {
   })
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, path: string, read: (r: Response) => Promise<T>, body?: unknown): Promise<T> {
   const session = getSession()
   const token = session.status === 'signedIn' ? session.accessToken : null
   try {
-    return await send<T>(method, path, body, token ?? undefined)
+    return await read(await fetchApi(method, path, body, token ?? undefined))
   } catch (e) {
     if (!(e instanceof ApiError) || e.status !== 401 || !token) throw e
   }
   await refresh(token)
   const renewed = getSession()
   if (renewed.status !== 'signedIn') throw new ApiError(401, 'UNAUTHORIZED', 'Please sign in again.')
-  return send<T>(method, path, body, renewed.accessToken)
+  return read(await fetchApi(method, path, body, renewed.accessToken))
 }
 
 export const api = {
-  get: <T>(path: string) => request<T>('GET', path),
-  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
-  put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
+  get: <T>(path: string) => request<T>('GET', path, readJson),
+  post: <T>(path: string, body?: unknown) => request<T>('POST', path, readJson, body),
+  put: <T>(path: string, body: unknown) => request<T>('PUT', path, readJson, body),
+  patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, readJson, body),
+  file: (path: string) => request('GET', path, readFile),
 }
 
 export async function login(email: string, password: string) {

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Link, Navigate, Outlet, ScrollRestoration, useLocation } from 'react-router'
+import { Link, Navigate, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { logout, restoreSession } from '../api/client'
 import { followOtherTabs, getSession, useSession } from '../api/session'
 import { Alert } from './ui'
@@ -31,7 +31,13 @@ export function AppLayout() {
     <>
       <header className="topbar">
         <Link to="/" className="brand">Clinic Portal</Link>
-        {clinical && <nav><Link to="/">Patients</Link></nav>}
+        {clinical && (
+          <nav>
+            <NavLink to="/" end>Patients</NavLink>
+            <NavLink to="/reminders">Reminders</NavLink>
+            {user.role === 'DOCTOR' && <NavLink to="/reports">Reports</NavLink>}
+          </nav>
+        )}
         <span className="who">{user.fullName}</span>
         <button type="button" className="ghost" onClick={logout}>Sign out</button>
       </header>

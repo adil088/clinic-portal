@@ -173,3 +173,43 @@ export interface NotificationResult {
   status: string
   errorCode: string | null
 }
+
+export type ReminderStatus = 'PENDING' | 'QUEUED' | 'SENT' | 'CONFIRMED' | 'RESCHEDULE_REQUESTED' | 'FAILED' | 'CANCELLED'
+
+export interface Reminder {
+  id: string
+  patientId: string
+  patientName: string
+  patientPhone: string
+  doctorId: string
+  doctorName: string
+  visitId: string
+  dueDate: string
+  scheduledAt: string
+  status: ReminderStatus
+  sentAt: string | null
+  cancelReason: string | null
+}
+
+export interface Count {
+  name: string
+  count: number
+}
+
+export interface MonthlyReport {
+  month: string
+  totalVisits: number
+  uniquePatients: number
+  newPatients: number
+  returningPatients: number
+  followUpVisits: number
+  averageVisitsPerDay: number
+  busiestWeekday: string | null
+  topDiagnoses: (Count & { sharePercent: number; previousMonthCount: number })[]
+  topMedicines: Count[]
+  ageBands: Count[]
+  genders: Count[]
+  followUps: { reminded: number; delivered: number; read: number; returned: number; returnedPercent: number }
+  whatsapp: { sent: number; delivered: number; failed: number; skipped: number }
+  consultationFees: number
+}
