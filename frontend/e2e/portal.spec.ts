@@ -1,38 +1,32 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-
-const PASSWORD = 'ChangeMe#12345'
-const API = 'http://localhost:18080/api/v1'
-
-async function call(request: APIRequestContext, method: 'POST', path: string, data: object, token?: string) {
-  const response = await request.fetch(API + path, { method, data, headers: token ? { Authorization: `Bearer ${token}` } : {} })
-  expect(response.ok(), `${path}: ${await response.text()}`).toBe(true)
-  return (await response.json()).data
-}
+import { API, appCode, call, PASSWORD, setUpAdmin } from './twoStep'
 
 /** Each test gets its own clinic. */
 async function newClinic(request: APIRequestContext) {
   const tag = crypto.randomUUID().slice(0, 8)
-  const signIn = async (email: string) => (await call(request, 'POST', '/auth/login', { email, password: PASSWORD })).accessToken
-  const root = await signIn('admin@medconnect.local')
   await call(request, 'POST', '/admin/clinics', {
     clinic: { name: `Clinic ${tag}`, type: 'CLINIC' },
     admin: { fullName: 'Admin', email: `admin-${tag}@test.local`, password: PASSWORD },
-  }, root)
-  const admin = await signIn(`admin-${tag}@test.local`)
+  }, process.env.ROOT_TOKEN)
+  const { token: admin, secret } = await setUpAdmin(request, `admin-${tag}@test.local`)
   const doctor = `doctor-${tag}@test.local`
   const desk = `desk-${tag}@test.local`
   await call(request, 'POST', '/clinic/users', { fullName: 'Dr. Asha Mehta', email: doctor, password: PASSWORD, role: 'DOCTOR', doctor: { registrationNo: 'MH-1' } }, admin)
   await call(request, 'POST', '/clinic/users', { fullName: 'Front Desk', email: desk, password: PASSWORD, role: 'RECEPTIONIST' }, admin)
-  return { doctor, desk, admin: `admin-${tag}@test.local` }
+  return { doctor, desk, admin: `admin-${tag}@test.local`, secret }
 }
 
 const newPhone = () => `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`
 
-async function signIn(page: Page, email: string, home = 'Patients', password = PASSWORD) {
+async function signIn(page: Page, email: string, home = 'Patients', code?: string) {
   await page.goto('/')
   await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(password)
+  await page.getByLabel('Password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in' }).click()
+  if (code) {
+    await page.getByLabel('Code', { exact: true }).fill(code)
+    await page.getByRole('button', { name: 'Continue' }).click()
+  }
   await expect(page.getByRole('heading', { name: home })).toBeVisible()
 }
 
@@ -266,7 +260,8 @@ test('super admin adds a clinic, its admin adds staff, and access can be taken a
   const shot = (name: string) => page.screenshot({ path: `test-results/shots/${info.project.name}-${name}.png`, fullPage: true })
   const tag = crypto.randomUUID().slice(0, 8)
   const signOut = () => page.getByRole('button', { name: 'Sign out' }).click()
-  await signIn(page, 'admin@medconnect.local', 'Clinics')
+  const codes = process.env.ROOT_CODES!.split(' ').slice(info.project.name === 'phone' ? 5 : 0)
+  await signIn(page, 'admin@medconnect.local', 'Clinics', codes[0])
   await page.getByRole('button', { name: 'Add clinic' }).click()
   await page.getByLabel('Clinic name').fill(`City Clinic ${tag}`)
   await page.getByLabel('City').fill('Pune')
@@ -281,7 +276,50 @@ test('super admin adds a clinic, its admin adds staff, and access can be taken a
   await expect(page.getByRole('listitem').filter({ hasText: tag })).toBeVisible()
   await signOut()
 
-  await signIn(page, `neha-${tag}@test.local`, 'Overview', password)
+  // the first sign-in of an admin sets up the authenticator app
+  const passwordStep = async () => {
+    await page.getByLabel('Email').fill(`neha-${tag}@test.local`)
+    await page.getByLabel('Password').fill(password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+  }
+  await passwordStep()
+  await expect(page.getByRole('heading', { name: 'Set up two-step sign-in' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Code to scan' })).toBeVisible()
+  await noSideScroll(page)
+  await shot('two-step-setup')
+  let secret = await page.locator('.key').innerText()
+  await page.getByLabel('Code', { exact: true }).fill('12')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByRole('alert')).toContainText('The code is wrong')
+  await page.getByLabel('Code', { exact: true }).fill(appCode(secret))
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.locator('.codes li')).toHaveCount(10)
+  const recovery = await page.locator('.codes li').first().innerText()
+  await noSideScroll(page)
+  await shot('recovery-codes')
+  await page.getByRole('button', { name: 'Open the portal' }).click()
+  await expect(page.getByRole('heading', { name: 'Save your recovery codes' })).toBeVisible() // not confirmed yet
+  await page.getByLabel('I have saved these codes').check()
+  await page.getByRole('button', { name: 'Open the portal' }).click()
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
+
+  // a new phone: the account page starts the setup again
+  await page.getByRole('link', { name: 'Neha Shah, account' }).click()
+  await expect(page.getByText('10 recovery codes are left')).toBeVisible()
+  await page.getByLabel('Current code').fill(recovery)
+  await noSideScroll(page)
+  await shot('two-step-account')
+  await page.getByRole('button', { name: 'Set up again' }).click()
+  await expect(page.getByText('Sign in to set up two-step sign-in again')).toBeVisible()
+  await passwordStep()
+  const oldSecret = secret
+  secret = await page.locator('.key').innerText()
+  expect(secret).not.toBe(oldSecret)
+  await page.getByLabel('Code', { exact: true }).fill(appCode(secret))
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByLabel('I have saved these codes').check()
+  await page.getByRole('button', { name: 'Open the portal' }).click()
+  await expect(page.getByRole('heading', { name: 'Neha Shah' })).toBeVisible()
   await page.getByRole('link', { name: 'Staff', exact: true }).click()
   await page.getByRole('button', { name: 'Add person' }).click()
   await page.getByLabel('Full name').fill('Dr. Vikram Rao')
@@ -320,8 +358,19 @@ test('super admin adds a clinic, its admin adds staff, and access can be taken a
   const refused = async (email: string) =>
     expect((await request.post(`${API}/auth/login`, { data: { email, password: PASSWORD } })).status()).toBe(403)
   await refused(`front-${tag}@test.local`)
-  await signIn(page, 'admin@medconnect.local', 'Clinics')
+  await signIn(page, 'admin@medconnect.local', 'Clinics', codes[1])
   const clinic = page.getByRole('listitem').filter({ hasText: tag })
+  await clinic.getByRole('button', { name: 'Admin lost phone' }).click()
+  await clinic.getByLabel('Email of the clinic admin').fill(`rao-${tag}@test.local`) // a doctor
+  await clinic.getByRole('button', { name: 'Reset two-step sign-in' }).click()
+  await expect(clinic.getByRole('alert')).toContainText('Clinic admin with this email')
+  await clinic.getByLabel('Email of the clinic admin').fill(`neha-${tag}@test.local`)
+  await noSideScroll(page)
+  await shot('two-step-reset')
+  await clinic.getByRole('button', { name: 'Reset two-step sign-in' }).click()
+  await expect(clinic.getByText('sets up a new phone at the next sign-in')).toBeVisible()
+  const again = await call(request, 'POST', '/auth/login', { email: `neha-${tag}@test.local`, password })
+  expect(again.setup.secret).toBeTruthy()
   await clinic.getByRole('button', { name: 'Suspend' }).click()
   await clinic.getByRole('button', { name: 'Yes, suspend' }).click()
   await expect(clinic.getByText('Suspended')).toBeVisible()
@@ -335,13 +384,13 @@ test('super admin adds a clinic, its admin adds staff, and access can be taken a
 
 test('clinic admin changes settings and follows up messages; doctor sets signature and password', async ({ page, request }, info) => {
   const shot = (name: string) => page.screenshot({ path: `test-results/shots/${info.project.name}-${name}.png`, fullPage: true })
-  const { admin, doctor } = await newClinic(request)
+  const { admin, doctor, secret } = await newClinic(request)
   const token = (await call(request, 'POST', '/auth/login', { email: doctor, password: PASSWORD })).accessToken
   await call(request, 'POST', '/visits', {
     patient: { phone: newPhone(), fullName: 'Ravi Kumar' }, visitType: 'NEW', diagnoses: [{ freeText: 'Dengue', primary: true }],
     prescription: { items: [{ medicineName: 'Dolo', frequency: 'SOS', durationDays: 3 }] },
   }, token)
-  await signIn(page, admin, 'Overview')
+  await signIn(page, admin, 'Overview', appCode(secret, 1))
   await expect(page.getByRole('row', { name: /Asha Mehta/ })).toContainText('1')
   await noSideScroll(page)
   await shot('overview')

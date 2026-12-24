@@ -3,16 +3,24 @@ package com.medconnect.auth.controller;
 import com.medconnect.auth.dto.AuthDtos.ChangePasswordRequest;
 import com.medconnect.auth.dto.AuthDtos.ForgotPasswordRequest;
 import com.medconnect.auth.dto.AuthDtos.LoginRequest;
+import com.medconnect.auth.dto.AuthDtos.LoginResponse;
 import com.medconnect.auth.dto.AuthDtos.RefreshRequest;
 import com.medconnect.auth.dto.AuthDtos.ResetPasswordRequest;
 import com.medconnect.auth.dto.AuthDtos.TokenResponse;
+import com.medconnect.auth.dto.AuthDtos.TwoStepCodeRequest;
+import com.medconnect.auth.dto.AuthDtos.TwoStepRequest;
+import com.medconnect.auth.dto.AuthDtos.TwoStepResponse;
+import com.medconnect.auth.dto.AuthDtos.TwoStepStatus;
 import com.medconnect.auth.service.AuthService;
 import com.medconnect.auth.service.PasswordService;
+import com.medconnect.auth.service.TwoStepService;
 import com.medconnect.common.dto.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,10 +33,29 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
     private final AuthService authService;
     private final PasswordService passwordService;
+    private final TwoStepService twoStepService;
 
     @PostMapping("/login")
-    ApiResponse<TokenResponse> login(@Valid @RequestBody LoginRequest req, HttpServletRequest http) {
+    ApiResponse<LoginResponse> login(@Valid @RequestBody LoginRequest req, HttpServletRequest http) {
         return ApiResponse.ok(authService.login(req.email(), req.password(), http.getRemoteAddr()));
+    }
+
+    @PostMapping("/login/verify")
+    ApiResponse<TwoStepResponse> verifyTwoStep(@Valid @RequestBody TwoStepRequest req, HttpServletRequest http) {
+        return ApiResponse.ok(authService.verifyTwoStep(req.challenge(), req.code(), http.getRemoteAddr()));
+    }
+
+    @GetMapping("/two-step")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','CLINIC_ADMIN')")
+    ApiResponse<TwoStepStatus> twoStep() {
+        return ApiResponse.ok(new TwoStepStatus(twoStepService.recoveryCodesLeft()));
+    }
+
+    @PostMapping("/two-step/reset")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','CLINIC_ADMIN')")
+    ApiResponse<Void> resetTwoStep(@Valid @RequestBody TwoStepCodeRequest req, HttpServletRequest http) {
+        twoStepService.resetOwn(req.code(), http.getRemoteAddr());
+        return ApiResponse.ok();
     }
 
     @PostMapping("/refresh")

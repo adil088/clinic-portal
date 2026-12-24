@@ -1,5 +1,5 @@
 import { getSession, setSession, signedIn, signedOut, storedRefreshToken } from './session'
-import type { TokenResponse } from './types'
+import type { TokenResponse, TwoStepChallenge, TwoStepResult } from './types'
 
 export class ApiError extends Error {
   constructor(
@@ -109,9 +109,16 @@ export const api = {
   file: (path: string) => request('GET', path, readFile),
 }
 
-export async function login(email: string, password: string) {
-  signedIn(await send<TokenResponse>('POST', '/auth/login', { email, password }))
+/** Signs in, or answers the challenge that an admin has to pass first. */
+export async function login(email: string, password: string): Promise<TwoStepChallenge | null> {
+  const reply = await send<TokenResponse | TwoStepChallenge>('POST', '/auth/login', { email, password })
+  if ('challenge' in reply) return reply
+  signedIn(reply)
+  return null
 }
+
+export const verifyTwoStep = (challenge: string, code: string) =>
+  send<TwoStepResult>('POST', '/auth/login/verify', { challenge, code })
 
 /** Restores the login after a page load. */
 export async function restoreSession() {

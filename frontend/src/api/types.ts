@@ -18,6 +18,17 @@ export interface TokenResponse {
   user: UserInfo
 }
 
+/** What an admin gets for the right password; setup is there until the authenticator app has been set up. */
+export interface TwoStepChallenge {
+  challenge: string
+  setup: { secret: string; appLink: string } | null
+}
+
+export interface TwoStepResult {
+  session: TokenResponse
+  recoveryCodes: string[] // only right after the setup
+}
+
 export interface Page<T> {
   items: T[]
   page: number

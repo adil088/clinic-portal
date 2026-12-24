@@ -39,6 +39,13 @@ button:disabled { opacity: .55; cursor: default; }
 .login { max-width: 24rem; padding-top: 12vh; }
 .login h1 { margin-bottom: 1rem; }
 .login button { width: 100%; }
+.login .link { width: auto; }
+.steps { padding-left: 1.25rem; }
+.steps li { margin-bottom: .8rem; }
+.qr { display: block; width: 12rem; max-width: 100%; margin: .6rem auto; }
+.key { display: block; margin-top: .3rem; overflow-wrap: anywhere; user-select: all; }
+.codes { list-style: none; padding: 0; margin: 0 0 1rem; text-align: center; line-height: 1.8; }
+.check.spaced { margin-top: 1rem; }
 .login .after { margin: 1rem 0 0; text-align: center; }
 
 .field { margin-bottom: .9rem; min-width: 0; }
@@ -96,7 +103,10 @@ textarea { resize: vertical; }
 .filters .field { flex: 0 1 13rem; }
 .entry { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; padding: .7rem 1rem; }
 .list .entry > div { padding: 0; }
-.list .entry .actions { display: flex; gap: 0 1rem; }
+.entry > div:first-child { margin-right: auto; }
+.list .entry form div { display: block; padding: 0; }
+.list .entry form .alert { padding: .6rem .8rem; }
+.list .entry .actions, .list .entry form .actions { display: flex; gap: 0 1rem; }
 .list .entry a { display: inline; padding: 0; color: var(--accent); text-decoration: underline; }
 .list .entry a:hover { background: none; }
 .below { flex-basis: 100%; }

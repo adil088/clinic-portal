@@ -22,6 +22,9 @@ mvn spring-boot:run -Dspring-boot.run.profiles=dev
 The `dev` profile only logs WhatsApp and SMS messages. Postgres is on host port 5433 and Redis on 6380, to stay
 clear of other local installs.
 
+Admins sign in with a password and a code from an authenticator app; `POST /auth/login` answers their first sign-in with
+a key to add to the app, and `POST /auth/login/verify` takes the code. Without an app, `oathtool --totp -b <key>` prints it.
+
 Typical first steps: log in as super admin, `POST /admin/clinics`, log in as the clinic admin, `POST /clinic/users`
 to add a doctor, log in as the doctor, `POST /visits`.
 
@@ -41,8 +44,13 @@ There are no defaults for these, so a missing one stops the app at startup:
 `WHATSAPP_APP_SECRET` `WHATSAPP_VERIFY_TOKEN`
 
 - Create each of the two keys with `openssl rand -base64 32`. **Losing `FIELD_ENCRYPTION_KEY` makes clinical notes,
-  allergies and chronic notes unreadable for good.** Back it up separately from the database.
+  allergies and chronic notes unreadable for good, and locks every admin out.** Back it up separately from the database.
 - `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` create the first super admin; remove them afterwards.
+- Sign in as the super admin at once: whoever has the password first sets up the authenticator app. Keep the server's
+  clock synchronised, or codes are refused.
+- A clinic admin who lost phone and recovery codes is reset by a super admin (**Admin lost phone** in the portal). For
+  the only super admin that takes the database: `UPDATE app_user SET totp_secret = NULL WHERE email = '...';` and
+  `DELETE FROM recovery_code` for that user.
 - Behind a trusted proxy set `FORWARD_HEADERS_STRATEGY=native`, otherwise audit entries and login limits see the
   proxy's IP address. Never expose port 8081.
 - Register every template of the `message_template` table with Meta, in English and Hindi, under its
@@ -84,5 +92,5 @@ Rules to keep when adding code:
 - A real SMS provider. The fallback logic exists, but without a sender SMS messages are marked `SKIPPED`.
 - Hindi or other non-Latin text in **PDFs**: the built-in font cannot draw it. WhatsApp messages are fine.
 - One login works for one clinic; a doctor at two clinics needs two accounts.
-- Two-factor login, patient data erasure, read replica for reports, generic versus brand share in reports.
+- Two-factor login for doctors and receptionists, patient data erasure, read replica for reports, generic versus brand share in reports.
 - Full ICD-10 and medicine lists; `V2__master_data.sql` holds a small starter set.

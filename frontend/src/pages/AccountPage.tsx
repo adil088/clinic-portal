@@ -12,6 +12,7 @@ export function AccountPage() {
     <>
       <h1>{session.user.fullName}</h1>
       {session.user.role === 'DOCTOR' && <DoctorAccount />}
+      {(session.user.role === 'SUPER_ADMIN' || session.user.role === 'CLINIC_ADMIN') && <TwoStepSettings />}
       <ChangePassword />
     </>
   )
@@ -76,6 +77,27 @@ async function shrink(file: File): Promise<Blob> {
   context.drawImage(image, 0, 0, canvas.width, canvas.height)
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new UnreadableImage('This image cannot be used.'))), 'image/jpeg', 0.9))
+}
+
+function TwoStepSettings() {
+  const status = useQuery({ queryKey: ['two-step'], queryFn: () => api.get<{ recoveryCodesLeft: number }>('/auth/two-step') })
+  const reset = useMutation({
+    mutationFn: (code: string) => api.post('/auth/two-step/reset', { code }),
+    onSuccess: () => signedOut('Sign in to set up two-step sign-in again.'),
+  })
+  const left = status.data?.recoveryCodesLeft
+  return (
+    <form className="card" onSubmit={(e) => { e.preventDefault(); reset.mutate(String(new FormData(e.currentTarget).get('code'))) }}>
+      <h2>Two-step sign-in</h2>
+      {left === undefined ? <QueryState query={status} /> : <p>{left === 1 ? '1 recovery code is' : `${left} recovery codes are`} left.</p>}
+      <p className="muted">For a new phone or new recovery codes, set it up again. You will be signed out on all devices.</p>
+      <Field label="Current code" hint="From the authenticator app, or a recovery code">
+        {(p) => <input {...p} name="code" className="narrow" autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} required maxLength={40} />}
+      </Field>
+      {reset.error && <Alert>{errorMessage(reset.error)}</Alert>}
+      <button type="submit" disabled={reset.isPending}>Set up again</button>
+    </form>
+  )
 }
 
 function ChangePassword() {
