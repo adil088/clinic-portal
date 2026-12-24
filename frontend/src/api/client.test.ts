@@ -8,7 +8,7 @@ vi.stubGlobal('localStorage', {
 })
 vi.stubGlobal('navigator', {}) // no Web Locks: covers the in-page fallback
 
-const { api, login, restoreSession } = await import('./client')
+const { api, login, logout, restoreSession } = await import('./client')
 const { getSession } = await import('./session')
 
 const user = { id: 'u1', fullName: 'Dr Rao', role: 'DOCTOR', clinicId: 'c1', doctorId: 'd1' }
@@ -62,4 +62,13 @@ test('losing the network keeps the login', async () => {
   await restoreSession()
   expect(getSession().status).toBe('offline')
   expect(storage.size).toBe(1)
+})
+
+test('an admin is not signed in by the password alone', async () => {
+  logout()
+  const challenge = { challenge: 'c1', setup: null }
+  vi.stubGlobal('fetch', vi.fn(async () => reply(200, challenge)))
+  await expect(login('a@b.c', 'pw')).resolves.toEqual(challenge)
+  expect(getSession().status).toBe('signedOut')
+  expect(storage.size).toBe(0)
 })

@@ -1,5 +1,7 @@
 package com.medconnect.tenant.controller;
 
+import com.medconnect.auth.dto.AuthDtos.TwoStepResetRequest;
+import com.medconnect.auth.service.TwoStepService;
 import com.medconnect.common.dto.ApiResponse;
 import com.medconnect.common.dto.PageResponse;
 import com.medconnect.tenant.dto.TenantDtos.ClinicResponse;
@@ -31,6 +33,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AdminClinicController {
     private final ClinicService clinicService;
+    private final TwoStepService twoStepService;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -46,5 +49,11 @@ public class AdminClinicController {
     @PatchMapping("/{id}/status")
     ApiResponse<ClinicResponse> setStatus(@PathVariable UUID id, @Valid @RequestBody ClinicStatusRequest req) {
         return ApiResponse.ok(clinicService.setStatus(id, req.status()));
+    }
+
+    @PostMapping("/{id}/two-step/reset")
+    ApiResponse<Void> resetTwoStep(@PathVariable UUID id, @Valid @RequestBody TwoStepResetRequest req) {
+        twoStepService.resetClinicAdmin(id, req.email());
+        return ApiResponse.ok();
     }
 }

@@ -3,6 +3,7 @@ package com.medconnect;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
+import com.medconnect.auth.service.Totp;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -176,7 +177,23 @@ public abstract class IntegrationTestBase {
     }
 
     protected String tokenFor(String email) {
-        return login(email, PASSWORD).data().path("accessToken").asText();
+        JsonNode reply = login(email, PASSWORD).data();
+        return reply.has("challenge")
+                ? setUpTwoStep(reply).path("session").path("accessToken").asText() : reply.path("accessToken").asText();
+    }
+
+    /** First sign-in of an admin; answers the reply to the login. */
+    protected JsonNode setUpTwoStep(JsonNode login) {
+        return verify(login, code(login.path("setup").path("secret").asText(), 0)).data();
+    }
+
+    protected Reply verify(JsonNode login, String code) {
+        return post("/api/v1/auth/login/verify", null, Map.of("challenge", login.path("challenge").asText(), "code", code));
+    }
+
+    /** Each code works once, so a second sign-in within 30 seconds uses the next one. */
+    protected static String code(String secret, int stepsAhead) {
+        return Totp.code(secret, Totp.step(java.time.Instant.now()) + stepsAhead);
     }
 
     /** Signed in once: the test classes run in parallel, and many simultaneous logins to one account are refused. */

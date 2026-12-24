@@ -18,6 +18,11 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
     @Query("update AppUser u set u.lastLoginAt = :now where u.id = :id")
     void touchLastLogin(UUID id, Instant now);
 
+    /** Returns 0 if this code or a later one was used already. */
+    @Modifying
+    @Query("update AppUser u set u.totpLastStep = :step where u.id = :id and u.totpLastStep < :step")
+    int useTotpStep(UUID id, long step);
+
     Optional<AppUser> findByEmail(String email);
 
     boolean existsByEmail(String email);

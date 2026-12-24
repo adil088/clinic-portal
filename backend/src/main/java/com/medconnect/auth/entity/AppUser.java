@@ -1,6 +1,8 @@
 package com.medconnect.auth.entity;
 
 import com.medconnect.common.entity.BaseEntity;
+import com.medconnect.common.security.EncryptedStringConverter;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -27,4 +29,10 @@ public class AppUser extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private UserStatus status = UserStatus.ACTIVE;
     private Instant lastLoginAt;
+
+    /** Null until two-step sign-in is set up; only admins have it. */
+    @Convert(converter = EncryptedStringConverter.class)
+    private String totpSecret;
+
+    private long totpLastStep;
 }

@@ -60,8 +60,36 @@ function ClinicRow({ clinic, onChanged }: { clinic: Clinic; onChanged: () => voi
         question={active
           ? `Nobody at ${clinic.name} will be able to sign in, and its messages stop. People already signed in lose access within 15 minutes. No data is deleted.`
           : `Everyone at ${clinic.name} can sign in again.`} />
+      <ResetTwoStep clinic={clinic} />
       {change.error && <div className="below"><Alert>{errorMessage(change.error)}</Alert></div>}
     </li>
+  )
+}
+
+function ResetTwoStep({ clinic }: { clinic: Clinic }) {
+  const [open, setOpen] = useState(false)
+  const reset = useMutation({
+    mutationFn: (email: string) => api.post(`/admin/clinics/${clinic.id}/two-step/reset`, { email }),
+    onSuccess: () => setOpen(false),
+  })
+  if (!open) {
+    return (
+      <>
+        <button type="button" className="link" onClick={() => { reset.reset(); setOpen(true) }}>Admin lost phone</button>
+        {reset.isSuccess && <div className="below"><Alert kind="success">Done. {reset.variables} sets up a new phone at the next sign-in.</Alert></div>}
+      </>
+    )
+  }
+  return (
+    <form className="below" onSubmit={(e) => { e.preventDefault(); reset.mutate(String(new FormData(e.currentTarget).get('email')).trim()) }}>
+      <p>Only needed when the recovery codes are lost too. Until the new phone is set up, the password alone is enough, so first call the admin on a number you know to make sure it is really them.</p>
+      <Field label="Email of the clinic admin">{(p) => <input {...p} name="email" type="email" required maxLength={150} autoComplete="off" autoFocus />}</Field>
+      {reset.error && <Alert>{errorMessage(reset.error)}</Alert>}
+      <div className="actions">
+        <button type="submit" disabled={reset.isPending}>Reset two-step sign-in</button>
+        <button type="button" className="secondary" onClick={() => setOpen(false)}>Back</button>
+      </div>
+    </form>
   )
 }
 

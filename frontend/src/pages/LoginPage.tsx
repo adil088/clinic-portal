@@ -2,7 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { errorMessage, login } from '../api/client'
 import { useSession } from '../api/session'
+import type { TwoStepChallenge } from '../api/types'
 import { Alert, Field } from '../components/ui'
+import { TwoStep } from './TwoStep'
 
 export function LoginPage() {
   const session = useSession()
@@ -11,6 +13,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [challenge, setChallenge] = useState<TwoStepChallenge | null>(null)
 
   if (session.status === 'signedIn') return <Navigate to={(location.state as { from?: string } | null)?.from ?? '/'} replace />
 
@@ -19,11 +22,19 @@ export function LoginPage() {
     setBusy(true)
     setError(null)
     try {
-      await login(email.trim(), password)
+      const next = await login(email.trim(), password)
+      if (next) {
+        setPassword('')
+        setChallenge(next)
+      }
     } catch (err) {
       setError(errorMessage(err))
-      setBusy(false)
     }
+    setBusy(false)
+  }
+
+  if (challenge) {
+    return <main className="login"><TwoStep challenge={challenge} onBack={(reason) => { setChallenge(null); setError(reason ?? null) }} /></main>
   }
 
   return (

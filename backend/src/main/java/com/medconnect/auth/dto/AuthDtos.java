@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import java.util.List;
 import java.util.UUID;
 
 public final class AuthDtos {
@@ -24,7 +25,27 @@ public final class AuthDtos {
     public record ChangePasswordRequest(@NotBlank @Size(max = 200) String currentPassword,
                                         @NotBlank @ValidPassword String newPassword) {}
 
-    public record TokenResponse(String accessToken, String refreshToken, long expiresInSeconds, UserInfo user) {}
+    public record TwoStepRequest(@NotBlank @Size(max = 100) String challenge, @NotBlank @Size(max = 40) String code) {}
+
+    public record TwoStepCodeRequest(@NotBlank @Size(max = 40) String code) {}
+
+    public record TwoStepResetRequest(@NotBlank @Email @Size(max = 150) String email) {}
+
+    /** Admins get a challenge first, everyone else is signed in. */
+    public sealed interface LoginResponse {}
+
+    public record TokenResponse(String accessToken, String refreshToken, long expiresInSeconds, UserInfo user)
+            implements LoginResponse {}
+
+    /** setup is null when the authenticator app is already set up. */
+    public record TwoStepChallenge(String challenge, TwoStepSetup setup) implements LoginResponse {}
+
+    public record TwoStepSetup(String secret, String appLink) {}
+
+    /** The recovery codes are shown once, right after the setup; otherwise the list is empty. */
+    public record TwoStepResponse(TokenResponse session, List<String> recoveryCodes) {}
+
+    public record TwoStepStatus(long recoveryCodesLeft) {}
 
     public record UserInfo(UUID id, String fullName, Role role, UUID clinicId, UUID doctorId) {}
 }

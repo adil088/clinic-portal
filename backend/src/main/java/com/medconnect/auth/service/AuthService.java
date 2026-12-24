@@ -2,7 +2,9 @@ package com.medconnect.auth.service;
 
 import com.medconnect.audit.AuditAction;
 import com.medconnect.audit.AuditLogService;
+import com.medconnect.auth.dto.AuthDtos.LoginResponse;
 import com.medconnect.auth.dto.AuthDtos.TokenResponse;
+import com.medconnect.auth.dto.AuthDtos.TwoStepResponse;
 import com.medconnect.auth.dto.AuthDtos.UserInfo;
 import com.medconnect.auth.entity.AppUser;
 import com.medconnect.auth.entity.RefreshToken;
@@ -39,6 +41,7 @@ public class AuthService {
     private final ClinicService clinicService;
     private final RateLimiter rateLimiter;
     private final AuditLogService auditLog;
+    private final TwoStepService twoStep;
     private final AppProperties props;
     private final SecureRandom random = new SecureRandom();
     /** Compared when the email is unknown, so that response time does not reveal which emails exist. */
@@ -64,7 +67,7 @@ public class AuthService {
     }
 
     @Transactional
-    public TokenResponse login(String email, String password, String ip) {
+    public LoginResponse login(String email, String password, String ip) {
         String normalized = UserService.normalizeEmail(email);
         String perSource = perSource(normalized, ip);
         String perAccount = perAccount(normalized);
@@ -89,6 +92,17 @@ public class AuthService {
         rateLimiter.undo(perAccount);   // only failures count, whoever caused them
         requireActive(user);
 
+        return user.getRole().needsTwoSteps() ? twoStep.challenge(user) : startSession(user, ip);
+    }
+
+    @Transactional
+    public TwoStepResponse verifyTwoStep(String challenge, String code, String ip) {
+        var verified = twoStep.verify(challenge, code, ip);
+        requireActive(verified.user());
+        return new TwoStepResponse(startSession(verified.user(), ip), verified.newRecoveryCodes());
+    }
+
+    private TokenResponse startSession(AppUser user, String ip) {
         users.touchLastLogin(user.getId(), Instant.now());
         auditLog.record(user.getClinicId(), user.getId(), AuditAction.LOGIN, "USER", user.getId().toString(), ip);
         return issueTokens(user, UUID.randomUUID());
