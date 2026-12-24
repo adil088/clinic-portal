@@ -1,3 +1,4 @@
+import { Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ClinicDetails, DoctorDetails } from '../api/types'
 import { suggestPassword, texts } from '../lib/forms'
@@ -10,9 +11,9 @@ export function FirstPassword() {
   const [value, setValue] = useState('')
   return (
     <>
-      <CheckedField label="First password" hint="At least 10 characters. Give it to them; they can change it under their name at the top."
+      <CheckedField label="First password" hint="At least 10 characters. Give it to them; they can change it in their account."
         rule={rules.newPassword} required name="password" autoComplete="off" spellCheck={false} value={value} onChange={setValue} />
-      <div className="field"><button type="button" className="link" onClick={() => setValue(suggestPassword())}>Suggest a password</button></div>
+      <div className="field"><button type="button" className="link" onClick={() => setValue(suggestPassword())}><Sparkles />Suggest a password</button></div>
     </>
   )
 }
@@ -28,7 +29,7 @@ export function NewPasswordFields() {
     <>
       <CheckedField label="New password" hint="At least 10 characters" rule={rules.newPassword}
         required name="new" type="password" autoComplete="new-password" value={value} onChange={setValue} />
-      <Field label="Repeat new password" error={repeat && !value.startsWith(repeat) ? different : undefined}>
+      <Field label="Repeat new password" required error={repeat && !value.startsWith(repeat) ? different : undefined}>
         {(p) => <input {...p} ref={repeatRef} type="password" required autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} />}
       </Field>
     </>

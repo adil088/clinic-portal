@@ -1,16 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Ban, CircleCheck, ConciergeBell, ShieldCheck, Stethoscope, UserRoundPlus } from 'lucide-react'
 import { useState } from 'react'
 import { api, errorMessage } from '../api/client'
 import { useSession } from '../api/session'
 import type { Page, Role, StaffMember } from '../api/types'
 import { DoctorFields, FirstPassword, readDoctor } from '../components/adminFields'
 import { CheckedField } from '../components/CheckedField'
-import { Alert, ConfirmAction, Field, Pager, QueryState } from '../components/ui'
+import { Alert, Avatar, ConfirmAction, Field, PageHead, Pager, QueryState, Tag } from '../components/ui'
 import { formatDateTime } from '../lib/format'
 import { texts } from '../lib/forms'
 import { rules } from '../lib/rules'
 
 const ROLES: Record<Exclude<Role, 'SUPER_ADMIN'>, string> = { DOCTOR: 'Doctor', RECEPTIONIST: 'Receptionist', CLINIC_ADMIN: 'Clinic admin' }
+
+const ROLE_ICONS = { DOCTOR: Stethoscope, RECEPTIONIST: ConciergeBell, CLINIC_ADMIN: ShieldCheck }
 
 export function StaffPage() {
   const [adding, setAdding] = useState(false)
@@ -22,10 +25,10 @@ export function StaffPage() {
   })
   return (
     <>
-      <div className="title-row">
-        <h1>{adding ? 'Add person' : 'Staff'}</h1>
-        {!adding && <button type="button" onClick={() => { setAdded(null); setAdding(true) }}>Add person</button>}
-      </div>
+      <PageHead title={adding ? 'Add person' : 'Staff'}
+        actions={!adding && <button type="button" onClick={() => { setAdded(null); setAdding(true) }}><UserRoundPlus />Add person</button>}>
+        <p className="muted">{adding ? 'They sign in with the email and password you enter here.' : 'Everyone who can sign in for this clinic.'}</p>
+      </PageHead>
       {added && <Alert kind="success">{added.fullName} can now sign in as {added.email}.</Alert>}
       {adding ? <AddPerson onClose={(person) => {
         setAdding(false)
@@ -55,16 +58,18 @@ function StaffRow({ person, onChanged }: { person: StaffMember; onChanged: () =>
   })
   return (
     <li className="entry">
-      <div>
+      <Avatar name={person.fullName} />
+      <div className="main">
         <span>
-          <strong>{person.fullName}</strong> <span className="muted">{person.role !== 'SUPER_ADMIN' && ROLES[person.role]}{me && ' (you)'}</span>{' '}
-          {!active && <span className="tag danger">Disabled</span>}
+          <strong>{person.fullName}</strong> {person.role !== 'SUPER_ADMIN' && <Tag icon={ROLE_ICONS[person.role]}>{ROLES[person.role]}{me && ' (you)'}</Tag>}{' '}
+          {!active && <Tag tone="bad" icon={Ban}>Disabled</Tag>}
         </span>
         <span className="muted">{[person.email, person.phone].filter(Boolean).join(' · ')}</span>
         <span className="muted">{person.lastLoginAt ? `Last signed in ${formatDateTime(person.lastLoginAt)}` : 'Has not signed in yet'}</span>
       </div>
       {!me && (
         <ConfirmAction key={person.status} pending={change.isPending} onConfirm={() => change.mutate()}
+          icon={active ? Ban : CircleCheck}
           label={active ? 'Disable' : 'Enable'}
           confirm={active ? 'Yes, disable' : 'Yes, enable'}
           question={active
@@ -109,7 +114,7 @@ function AddPerson({ onClose }: { onClose: (person: StaffMember | null) => void 
       <FirstPassword />
       {add.error && <Alert>{errorMessage(add.error)}</Alert>}
       <div className="actions">
-        <button type="submit" disabled={add.isPending}>{add.isPending ? 'Adding…' : 'Add'}</button>
+        <button type="submit" disabled={add.isPending}><UserRoundPlus />{add.isPending ? 'Adding…' : 'Add'}</button>
         <button type="button" className="secondary" onClick={() => onClose(null)}>Cancel</button>
       </div>
     </form>

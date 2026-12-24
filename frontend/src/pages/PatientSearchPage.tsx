@@ -1,10 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { ChevronRight, Search, UserRoundPen, UserRoundPlus, UserRoundSearch } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api } from '../api/client'
 import { useSession } from '../api/session'
 import type { Page, PatientSummary } from '../api/types'
-import { Alert, Field, Pager, QueryState } from '../components/ui'
+import { Alert, Avatar, Empty, Field, PageHead, Pager, QueryState } from '../components/ui'
 import { formatDate, indianMobile, personLine } from '../lib/format'
 
 export function PatientSearchPage() {
@@ -36,37 +37,40 @@ export function PatientSearchPage() {
 
   return (
     <>
-      <div className="title-row">
-        <h1>Patients</h1>
-        <Link className="button" to="/patients/new" state={{ query: term }}>Register patient</Link>
-      </div>
+      <PageHead title="Patients" actions={<Link className="button" to="/patients/new" state={{ query: term }}><UserRoundPlus />Register patient</Link>}>
+        <p className="muted">Search first, so that nobody is registered twice.</p>
+      </PageHead>
       {notice && <Alert kind="success">{notice}</Alert>}
       <Field label="Search by name or phone" hint={numeric && !phone ? 'Enter the full 10-digit mobile number' : undefined}>
-        {(p) => <input {...p} type="search" maxLength={150} autoFocus autoComplete="off" placeholder="Ravi or 98765 43210" value={text} onChange={(e) => setText(e.target.value)} />}
+        {(p) => <div className="search"><Search /><input {...p} type="search" maxLength={150} autoFocus autoComplete="off" placeholder="Ravi or 98765 43210" value={text} onChange={(e) => setText(e.target.value)} /></div>}
       </Field>
       {enabled && <QueryState query={query} />}
       {enabled && query.data && (query.data.items.length === 0
-        ? <p className="muted" role="status">No patient of this clinic matches “{term}”.</p>
+        ? <Empty icon={UserRoundSearch}>No patient of this clinic matches “{term}”.</Empty>
         : (
           <ul className="list">
             {query.data.items.map((patient) => {
               const content = (
                 <>
-                  <span><strong>{patient.fullName}</strong> <span className="muted">{personLine(patient)}</span></span>
-                  <span className="muted">{patient.phone} · {patient.mrn}{patient.lastVisitAt && ` · Last visit ${formatDate(patient.lastVisitAt)}`}</span>
+                  <Avatar name={patient.fullName} />
+                  <span className="main">
+                    <span><strong>{patient.fullName}</strong> <span className="muted">{personLine(patient)}</span></span>
+                    <span className="muted">{patient.phone} · {patient.mrn}{patient.lastVisitAt && ` · Last visit ${formatDate(patient.lastVisitAt)}`}</span>
+                  </span>
                 </>
               )
               return isDoctor
-                ? <li key={patient.id}><Link to={`/patients/${patient.id}`}>{content}</Link></li>
+                ? <li key={patient.id}><Link className="row" to={`/patients/${patient.id}`}>{content}<ChevronRight /></Link></li>
                 : (
                   <li key={patient.id} className="entry">
-                    <div>{content}</div>
-                    <Link to={`/patients/${patient.id}/correct`} aria-label={`Correct details of ${patient.fullName}`}>Correct details</Link>
+                    {content}
+                    <Link to={`/patients/${patient.id}/correct`} className="action" aria-label={`Correct details of ${patient.fullName}`}><UserRoundPen />Correct details</Link>
                   </li>
                 )
             })}
           </ul>
         ))}
+      {!text.trim() && <Empty icon={Search}>Type a name, or a full 10-digit mobile number.</Empty>}
       {enabled && query.data && <Pager page={page} totalPages={query.data.totalPages} onChange={setPage} />}
     </>
   )

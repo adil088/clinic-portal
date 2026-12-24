@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Save } from 'lucide-react'
 import type { FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client'
 import { useSession } from '../api/session'
 import type { PatientDetails, PatientSummary } from '../api/types'
 import { PatientFields } from '../components/PatientFields'
-import { Alert, QueryState } from '../components/ui'
+import { Alert, PageHead, QueryState } from '../components/ui'
 import { indianMobile } from '../lib/format'
 import { usePatientForm } from '../lib/patientForm'
 
@@ -18,7 +19,7 @@ export function CorrectPatientPage() {
   })
   return (
     <>
-      <h1>Correct patient details</h1>
+      <PageHead title="Correct patient details" />
       {query.data ? <CorrectionForm key={patientId} patient={query.data} /> : <QueryState query={query} />}
     </>
   )
@@ -57,7 +58,7 @@ function CorrectionForm({ patient }: { patient: PatientSummary }) {
       <p className="hint">Messages that were already sent are not repeated. A doctor can send a prescription again from the visit.</p>
       {save.error && <Alert>{errorMessage(save.error)}</Alert>}
       <div className="actions">
-        <button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save details'}</button>
+        <button type="submit" disabled={save.isPending}><Save />{save.isPending ? 'Saving…' : 'Save details'}</button>
         <button type="button" className="secondary" onClick={() => void navigate(back, { replace: true })}>Cancel</button>
       </div>
     </form>

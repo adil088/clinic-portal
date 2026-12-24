@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Building2, CircleCheck, CirclePause, CirclePlay, Hospital, Plus, ShieldCheck, Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import { api, errorMessage } from '../api/client'
 import type { Clinic, Page, Plan } from '../api/types'
 import { ClinicFields, FirstPassword, readClinic } from '../components/adminFields'
 import { CheckedField } from '../components/CheckedField'
-import { Alert, ConfirmAction, Field, Pager, QueryState } from '../components/ui'
+import { Alert, ConfirmAction, Empty, Field, PageHead, Pager, QueryState, Tag, Tile } from '../components/ui'
 import { formatDate } from '../lib/format'
 import { texts } from '../lib/forms'
 import { rules } from '../lib/rules'
@@ -19,10 +20,10 @@ export function ClinicsPage() {
   })
   return (
     <>
-      <div className="title-row">
-        <h1>{adding ? 'Add clinic' : 'Clinics'}</h1>
-        {!adding && <button type="button" onClick={() => { setAdded(null); setAdding(true) }}>Add clinic</button>}
-      </div>
+      <PageHead title={adding ? 'Add clinic' : 'Clinics'}
+        actions={!adding && <button type="button" onClick={() => { setAdded(null); setAdding(true) }}><Plus />Add clinic</button>}>
+        <p className="muted">{adding ? 'The clinic and the person who will manage it.' : 'Every clinic that uses the portal.'}</p>
+      </PageHead>
       {added && <Alert kind="success">{added.clinic} is ready. Its admin can sign in as {added.email} and add doctors.</Alert>}
       {adding ? <AddClinic onClose={(result) => {
         setAdding(false)
@@ -31,7 +32,7 @@ export function ClinicsPage() {
       }} /> : (
         <>
           <QueryState query={query} />
-          {query.data?.items.length === 0 && <p className="muted">No clinics yet.</p>}
+          {query.data?.items.length === 0 && <Empty icon={Building2}>No clinics yet.</Empty>}
           {!!query.data?.items.length && <ul className="list">{query.data.items.map((c) => <ClinicRow key={c.id} clinic={c} onChanged={() => setAdded(null)} />)}</ul>}
           {query.data && <Pager page={page} totalPages={query.data.totalPages} onChange={setPage} />}
         </>
@@ -52,11 +53,13 @@ function ClinicRow({ clinic, onChanged }: { clinic: Clinic; onChanged: () => voi
   })
   return (
     <li className="entry">
-      <div>
-        <span><strong>{clinic.name}</strong> {!active && <span className="tag danger">Suspended</span>}</span>
+      <Tile icon={clinic.type === 'HOSPITAL' ? Hospital : Building2} />
+      <div className="main">
+        <span><strong>{clinic.name}</strong> {active ? <Tag tone="good" icon={CircleCheck}>Active</Tag> : <Tag tone="bad" icon={CirclePause}>Suspended</Tag>}</span>
         <span className="muted">{[clinic.city, clinic.phone, `Added ${formatDate(clinic.createdAt)}`].filter(Boolean).join(' · ')}</span>
       </div>
       <ConfirmAction key={clinic.status} pending={change.isPending} onConfirm={() => change.mutate()}
+        icon={active ? CirclePause : CirclePlay}
         label={active ? 'Suspend' : 'Activate'}
         confirm={active ? 'Yes, suspend' : 'Yes, activate'}
         question={active
@@ -77,13 +80,13 @@ function ResetTwoStep({ clinic }: { clinic: Clinic }) {
   if (!open) {
     return (
       <>
-        <button type="button" className="link" onClick={() => { reset.reset(); setOpen(true) }}>Admin lost phone</button>
+        <button type="button" className="link" onClick={() => { reset.reset(); setOpen(true) }}><Smartphone />Admin lost phone</button>
         {reset.isSuccess && <div className="below"><Alert kind="success">Done. {reset.variables} sets up a new phone at the next sign-in.</Alert></div>}
       </>
     )
   }
   return (
-    <form className="below" onSubmit={(e) => { e.preventDefault(); reset.mutate(String(new FormData(e.currentTarget).get('email')).trim()) }}>
+    <form className="below panel" onSubmit={(e) => { e.preventDefault(); reset.mutate(String(new FormData(e.currentTarget).get('email')).trim()) }}>
       <p>Only needed when the recovery codes are lost too. Until the new phone is set up, the password alone is enough, so first call the admin on a number you know to make sure it is really them.</p>
       <CheckedField label="Email of the clinic admin" rule={rules.email} name="email" type="email" required autoComplete="off" autoFocus />
       {reset.error && <Alert>{errorMessage(reset.error)}</Alert>}
@@ -115,7 +118,7 @@ function AddClinic({ onClose }: { onClose: (added: { clinic: string; email: stri
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (!add.isPending) add.mutate(new FormData(e.currentTarget)) }}>
       <section className="card">
-        <h2>Clinic</h2>
+        <h2><Building2 />Clinic</h2>
         <ClinicFields />
         <Field label="Plan" hint="Only recorded for now; nothing is blocked when a trial ends">
           {(p) => (
@@ -128,7 +131,7 @@ function AddClinic({ onClose }: { onClose: (added: { clinic: string; email: stri
         </Field>
       </section>
       <section className="card">
-        <h2>Clinic admin</h2>
+        <h2><ShieldCheck />Clinic admin</h2>
         <div className="grid">
           <CheckedField label="Admin name" rule={rules.personName} name="adminName" required autoComplete="off" />
           <CheckedField label="Admin email" hint="Used to sign in" rule={rules.email} name="adminEmail" type="email" required autoComplete="off" />
@@ -138,7 +141,7 @@ function AddClinic({ onClose }: { onClose: (added: { clinic: string; email: stri
       </section>
       {add.error && <Alert>{errorMessage(add.error)}</Alert>}
       <div className="actions">
-        <button type="submit" disabled={add.isPending}>{add.isPending ? 'Adding…' : 'Add clinic'}</button>
+        <button type="submit" disabled={add.isPending}><Plus />{add.isPending ? 'Adding…' : 'Add clinic'}</button>
         <button type="button" className="secondary" onClick={() => onClose(null)}>Cancel</button>
       </div>
     </form>

@@ -1,9 +1,10 @@
+import { BellRing, Building2, Save } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage } from '../api/client'
 import type { Clinic, ClinicSettings } from '../api/types'
 import { ClinicFields, readClinic } from '../components/adminFields'
 import { CheckedField } from '../components/CheckedField'
-import { Alert, Field, QueryState } from '../components/ui'
+import { Alert, Field, PageHead, QueryState } from '../components/ui'
 import { formatHour } from '../lib/format'
 import { rules } from '../lib/rules'
 
@@ -12,7 +13,7 @@ export function ClinicPage() {
   const settings = useQuery({ queryKey: ['clinic-settings'], queryFn: () => api.get<ClinicSettings>('/clinic/settings') })
   return (
     <>
-      <h1>Clinic</h1>
+      <PageHead title="Clinic"><p className="muted">Details and settings of your clinic.</p></PageHead>
       {clinic.data ? <Profile clinic={clinic.data} /> : <QueryState query={clinic} />}
       {settings.data ? <Settings settings={settings.data} /> : <QueryState query={settings} />}
     </>
@@ -27,12 +28,12 @@ function Profile({ clinic }: { clinic: Clinic }) {
   })
   return (
     <form className="card" onChange={() => save.reset()} onSubmit={(e) => { e.preventDefault(); save.mutate(new FormData(e.currentTarget)) }}>
-      <h2>Clinic details</h2>
+      <h2><Building2 />Clinic details</h2>
       <p className="muted">Printed at the top of every new prescription.</p>
       <ClinicFields clinic={clinic} />
       {save.error && <Alert>{errorMessage(save.error)}</Alert>}
       {save.isSuccess && <Alert kind="success">Clinic details saved.</Alert>}
-      <button type="submit" disabled={save.isPending}>Save details</button>
+      <button type="submit" disabled={save.isPending}><Save />Save details</button>
     </form>
   )
 }
@@ -59,7 +60,7 @@ function Settings({ settings: s }: { settings: ClinicSettings }) {
   })
   return (
     <form className="card" onChange={() => save.reset()} onSubmit={(e) => { e.preventDefault(); save.mutate(new FormData(e.currentTarget)) }}>
-      <h2>Messages and reminders</h2>
+      <h2><BellRing />Messages and reminders</h2>
       <label className="check">
         <input type="checkbox" name="whatsappEnabled" defaultChecked={s.whatsappEnabled} />
         <span>Send prescriptions and reminders on WhatsApp <span className="muted">(only to patients who agreed)</span></span>
@@ -81,7 +82,7 @@ function Settings({ settings: s }: { settings: ClinicSettings }) {
       <p className="hint">Reminders that are already planned keep their time.</p>
       {save.error && <Alert>{errorMessage(save.error)}</Alert>}
       {save.isSuccess && <Alert kind="success">Settings saved.</Alert>}
-      <button type="submit" disabled={save.isPending}>Save settings</button>
+      <button type="submit" disabled={save.isPending}><Save />Save settings</button>
     </form>
   )
 }

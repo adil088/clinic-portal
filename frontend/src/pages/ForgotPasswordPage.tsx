@@ -1,9 +1,11 @@
 import { useMutation } from '@tanstack/react-query'
+import { ArrowLeft, KeyRound, Mail } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { api, errorMessage } from '../api/client'
 import { signedOut, useSession } from '../api/session'
 import { NewPasswordFields } from '../components/adminFields'
+import { AuthLayout } from '../components/AuthLayout'
 import { CheckedField } from '../components/CheckedField'
 import { Alert } from '../components/ui'
 import { rules } from '../lib/rules'
@@ -29,20 +31,20 @@ export function ForgotPasswordPage() {
 
   if (!sent) {
     return (
-      <main className="login">
+      <AuthLayout>
         <form className="card" onSubmit={(e) => { e.preventDefault(); send.mutate() }}>
           <h1>Forgot password</h1>
-          <p className="muted">We will email you a code to set a new one.</p>
+          <p>We will email you a code to set a new one.</p>
           <CheckedField label="Email" rule={rules.email} type="email" autoComplete="username" required autoFocus value={email} onChange={setEmail} />
           {send.error && <Alert>{errorMessage(send.error)}</Alert>}
-          <button type="submit" disabled={send.isPending}>{send.isPending ? 'Sending…' : 'Email me a code'}</button>
-          <p className="after"><Link to="/login">Back to sign in</Link></p>
+          <button type="submit" disabled={send.isPending}><Mail />{send.isPending ? 'Sending…' : 'Email me a code'}</button>
+          <p className="after"><Link to="/login" className="action"><ArrowLeft />Back to sign in</Link></p>
         </form>
-      </main>
+      </AuthLayout>
     )
   }
   return (
-    <main className="login">
+    <AuthLayout>
       <form className="card" onSubmit={(e) => {
         e.preventDefault()
         const form = new FormData(e.currentTarget)
@@ -55,9 +57,9 @@ export function ForgotPasswordPage() {
         <CheckedField label="Code from the email" rule={rules.digits(8)} name="code" autoComplete="one-time-code" required autoFocus />
         <NewPasswordFields />
         {reset.error && <Alert>{errorMessage(reset.error)}</Alert>}
-        <button type="submit" disabled={reset.isPending}>{reset.isPending ? 'Saving…' : 'Save new password'}</button>
+        <button type="submit" disabled={reset.isPending}><KeyRound />{reset.isPending ? 'Saving…' : 'Save new password'}</button>
         <p className="after"><button type="button" className="link" onClick={() => { reset.reset(); setSent(false) }}>No email? Try again</button></p>
       </form>
-    </main>
+    </AuthLayout>
   )
 }

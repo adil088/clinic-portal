@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
+import { ArrowLeft, ArrowRight, Check, Copy, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError, errorMessage, verifyTwoStep } from '../api/client'
 import { signedIn } from '../api/session'
@@ -42,8 +43,8 @@ export function TwoStep({ challenge: { challenge, setup }, onBack }: { challenge
       <CheckedField label="Code" hint={setup ? undefined : 'Lost your phone? Enter one of your recovery codes instead.'}
         rule={setup ? rules.digits(6) : rules.signInCode} name="code" autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} required autoFocus={!setup} />
       {verify.error && <Alert>{errorMessage(verify.error)}</Alert>}
-      <button type="submit" disabled={verify.isPending}>{verify.isPending ? 'Checking…' : 'Continue'}</button>
-      <p className="after"><button type="button" className="link" onClick={() => onBack()}>Back to sign in</button></p>
+      <button type="submit" disabled={verify.isPending}><ShieldCheck />{verify.isPending ? 'Checking…' : 'Continue'}</button>
+      <p className="after"><button type="button" className="link" onClick={() => onBack()}><ArrowLeft />Back to sign in</button></p>
     </form>
   )
 }
@@ -59,11 +60,11 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
       {/* browsers offer the clipboard on secure pages only; the codes can still be selected by hand */}
       {navigator.clipboard && (
         <button type="button" className="secondary" onClick={() => void navigator.clipboard.writeText(readable.join('\n')).then(() => setCopied(true), () => undefined)}>
-          {copied ? 'Copied' : 'Copy codes'}
+          {copied ? <Check /> : <Copy />}{copied ? 'Copied' : 'Copy codes'}
         </button>
       )}
       <label className="check spaced"><input type="checkbox" required /> <span>I have saved these codes</span></label>
-      <button type="submit">Open the portal</button>
+      <button type="submit"><ArrowRight />Open the portal</button>
     </form>
   )
 }

@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { UserRoundPlus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { api, errorMessage } from '../api/client'
 import { useSession } from '../api/session'
 import type { PatientSummary, RegisterPatient } from '../api/types'
 import { BloodGroupField, PatientFields } from '../components/PatientFields'
-import { Alert } from '../components/ui'
+import { Alert, PageHead } from '../components/ui'
 import { indianMobile } from '../lib/format'
 import { usePatientForm } from '../lib/patientForm'
 import { accept, problem, rules } from '../lib/rules'
@@ -42,7 +43,7 @@ export function NewPatientPage() {
 
   return (
     <>
-      <h1>Register patient</h1>
+      <PageHead title="Register patient"><p className="muted">Read the number back to the patient: prescriptions go there.</p></PageHead>
       <form className="card" onSubmit={submit} noValidate>
         <div className="grid">
           <PatientFields {...fields} />
@@ -53,7 +54,7 @@ export function NewPatientPage() {
           <span>The patient agrees to receive prescriptions and reminders on WhatsApp</span>
         </label>
         {register.error && <Alert>{errorMessage(register.error)}</Alert>}
-        <div className="actions"><button type="submit" disabled={register.isPending}>{register.isPending ? 'Saving…' : 'Register'}</button></div>
+        <div className="actions"><button type="submit" disabled={register.isPending}><UserRoundPlus />{register.isPending ? 'Saving…' : 'Register'}</button></div>
       </form>
     </>
   )
