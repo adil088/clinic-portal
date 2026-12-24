@@ -75,14 +75,14 @@ class AuthIT extends IntegrationTestBase {
         String otp = Awaitility.await().atMost(Duration.ofSeconds(5)).until(() -> mail.sent.stream().map(m -> {
             try {
                 if (!m.getAllRecipients()[0].toString().equals(clinic.doctorEmail())) return null;
-                var code = Pattern.compile("\\d{6}").matcher(m.getContent().toString());
+                var code = Pattern.compile("\\d{8}").matcher(m.getContent().toString());
                 return code.find() ? code.group() : null;
             } catch (Exception e) {
                 throw new IllegalStateException(e);
             }
         }).filter(java.util.Objects::nonNull).findFirst().orElse(null), java.util.Objects::nonNull);
 
-        String wrong = otp.equals("000000") ? "111111" : "000000";
+        String wrong = otp.equals("00000000") ? "11111111" : "00000000";
         String reset = "/api/v1/auth/reset-password";
         assertThat(post(reset, null, Map.of("email", clinic.doctorEmail(), "otp", wrong, "newPassword", "Another-Pass-1"))
                 .status()).isEqualTo(400);

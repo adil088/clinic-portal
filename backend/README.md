@@ -67,6 +67,9 @@ Rules to keep when adding code:
 
 ## Differences from the architecture document
 
+- **A patient record belongs to one clinic**; the document has one shared by all clinics. Shared, any clinic that knew
+  a name and phone could read the birth date and redirect another clinic's prescriptions by changing the phone.
+  A future patient app can still find someone's records in all clinics by their verified phone number.
 - An edited prescription is a new row and the old one becomes `SUPERSEDED`, so `prescription.visit_id` is unique only
   among current rows. The document's plain `UNIQUE` would have made edits impossible.
 - Two extra templates: `PRESCRIPTION_REVISED`, and `FOLLOW_UP_VISIT` for an explicit follow-up date.

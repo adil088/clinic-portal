@@ -439,10 +439,10 @@ test('a forgotten password is replaced with an emailed code, even after too many
   let code = ''
   await expect(async () => {
     const found = await (await request.get('http://localhost:18025/api/v1/search', { params: { query: `to:${doctor}` } })).json()
-    code = /\d{6}/.exec(found.messages[0].Snippet)![0]
+    code = /\d{8}/.exec(found.messages[0].Snippet)![0]
   }).toPass({ timeout: 10_000 })
 
-  await page.getByLabel('Code from the email').fill(code === '000000' ? '111111' : '000000')
+  await page.getByLabel('Code from the email').fill(code === '00000000' ? '11111111' : '00000000')
   await page.getByLabel('New password', { exact: true }).fill('Another#54321')
   await page.getByLabel('Repeat new password').fill('Another#54322')
   await expect(page.getByText('The two new passwords differ')).toBeVisible()
@@ -459,4 +459,16 @@ test('a forgotten password is replaced with an emailed code, even after too many
   await page.getByLabel('Password').fill('Another#54321')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { name: 'Patients' })).toBeVisible()
+})
+
+test('injected scripts cannot run or send data away', async ({ page }) => {
+  await page.goto('/login')
+  const result = await page.evaluate(async () => {
+    const script = document.createElement('script')
+    script.textContent = 'window.injected = true'
+    document.head.append(script)
+    const sent = await fetch('https://example.com/', { mode: 'no-cors' }).then(() => true, () => false)
+    return { ran: 'injected' in window, sent }
+  })
+  expect(result).toEqual({ ran: false, sent: false })
 })

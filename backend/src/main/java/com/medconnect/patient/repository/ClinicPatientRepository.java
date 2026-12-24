@@ -14,6 +14,14 @@ public interface ClinicPatientRepository extends JpaRepository<ClinicPatient, UU
     @Query("select cp from ClinicPatient cp join fetch cp.patient p where cp.clinicId = :clinicId and p.id = :patientId")
     Optional<ClinicPatient> find(UUID clinicId, UUID patientId);
 
+    /** Only this clinic's patients: a record shared between clinics could be read and changed by both. */
+    @Query("""
+            select cp from ClinicPatient cp join fetch cp.patient p
+            where cp.clinicId = :clinicId and p.phone = :phone and lower(p.fullName) = lower(:name)
+            order by p.createdAt
+            """)
+    List<ClinicPatient> findByPhoneAndName(UUID clinicId, String phone, String name);
+
     /** Empty phone or a "%" name pattern means "any". */
     @Query(value = """
             select cp from ClinicPatient cp join fetch cp.patient p

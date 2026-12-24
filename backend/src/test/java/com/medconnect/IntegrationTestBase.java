@@ -47,6 +47,7 @@ public abstract class IntegrationTestBase {
     protected static final String PASSWORD = "Correct-Horse-9";
     protected static final String APP_SECRET = "test-app-secret";
     private static final String SUPER_EMAIL = "root@test.local";
+    private static String superAdminToken;
 
     @ServiceConnection
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16");
@@ -178,8 +179,12 @@ public abstract class IntegrationTestBase {
         return login(email, PASSWORD).data().path("accessToken").asText();
     }
 
+    /** Signed in once: the test classes run in parallel, and many simultaneous logins to one account are refused. */
     protected String superAdmin() {
-        return tokenFor(SUPER_EMAIL);
+        synchronized (SUPER_EMAIL) {
+            if (superAdminToken == null) superAdminToken = tokenFor(SUPER_EMAIL);
+            return superAdminToken;
+        }
     }
 
     protected TestClinic newClinic() {

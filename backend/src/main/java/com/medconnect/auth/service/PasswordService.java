@@ -1,5 +1,8 @@
 package com.medconnect.auth.service;
 
+import com.medconnect.audit.AuditAction;
+import com.medconnect.audit.AuditLogService;
+import com.medconnect.audit.Audited;
 import com.medconnect.auth.entity.AppUser;
 import com.medconnect.auth.entity.UserStatus;
 import com.medconnect.auth.repository.AppUserRepository;
@@ -24,6 +27,7 @@ import java.time.Instant;
 public class PasswordService {
     private static final Duration OTP_TTL = Duration.ofMinutes(10);
     private static final int MAX_OTP_ATTEMPTS = 5;
+    private static final int MAX_PASSWORD_ATTEMPTS = 5;
     private static final int MAX_OTP_REQUESTS = 3;
 
     private final AppUserRepository users;
@@ -32,6 +36,7 @@ public class PasswordService {
     private final StringRedisTemplate redis;
     private final RateLimiter rateLimiter;
     private final MailService mail;
+    private final AuditLogService auditLog;
     private final SecureRandom random = new SecureRandom();
 
     /** Says nothing about whether the email exists; the caller always gets the same answer. */
@@ -40,7 +45,8 @@ public class PasswordService {
         String normalized = UserService.normalizeEmail(email);
         if (rateLimiter.hit("otp-request:" + normalized, OTP_TTL) > MAX_OTP_REQUESTS) return;
         // the slow hashing is done for unknown emails too, or the response time would tell them apart
-        String otp = "%06d".formatted(random.nextInt(1_000_000));
+        // 8 digits: with 6, steady guessing across many accounts would open one within days
+        String otp = "%08d".formatted(random.nextInt(100_000_000));
         redis.opsForValue().set(otpKey(normalized), passwordEncoder.encode(otp), OTP_TTL);
         users.findByEmail(normalized).filter(u -> u.getStatus() == UserStatus.ACTIVE).ifPresent(user ->
             mail.sendAsync(normalized, "Password reset code",
@@ -63,12 +69,22 @@ public class PasswordService {
         if (!Boolean.TRUE.equals(redis.delete(otpKey(normalized)))) {
             throw BusinessException.badRequest("The code is wrong or has expired");
         }
-        users.findByEmail(normalized).ifPresent(user -> setPassword(user, newPassword));
+        users.findByEmail(normalized).ifPresent(user -> {
+            setPassword(user, newPassword);
+            auditLog.record(user.getClinicId(), user.getId(), AuditAction.UPDATE, "PASSWORD",
+                    user.getId().toString(), ip);
+        });
         AuthService.clearLoginFailures(rateLimiter, normalized, ip);
     }
 
     @Transactional
+    @Audited(action = AuditAction.UPDATE, entity = "PASSWORD")
     public void changePassword(String currentPassword, String newPassword) {
+        // someone at an unlocked computer must not be able to guess the current password
+        String attempts = "change-password:" + CurrentUser.id();
+        if (rateLimiter.hit(attempts, OTP_TTL) > MAX_PASSWORD_ATTEMPTS) {
+            throw new BusinessException(ErrorCode.TOO_MANY_REQUESTS, "Too many attempts; try again later");
+        }
         AppUser user = users.findById(CurrentUser.id()).orElseThrow(() -> BusinessException.notFound("User"));
         if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
             throw BusinessException.badRequest("Current password is wrong");

@@ -50,10 +50,10 @@ export function ForgotPasswordPage() {
       }}>
         <h1>Set a new password</h1>
         {/* the server does not say whether the account exists, so neither does this text */}
-        <p>If {email.trim()} has an account, a 6-digit code is on its way. It is valid for 10 minutes. Check the spam folder too.</p>
+        <p>If {email.trim()} has an account, an 8-digit code is on its way. It is valid for 10 minutes. Check the spam folder too.</p>
         <input type="email" autoComplete="username" value={email} readOnly hidden />
         <Field label="Code from the email">
-          {(p) => <input {...p} name="code" inputMode="numeric" autoComplete="one-time-code" required autoFocus pattern="[0-9]{6}" maxLength={6} title="6 digits" />}
+          {(p) => <input {...p} name="code" inputMode="numeric" autoComplete="one-time-code" required autoFocus pattern="[0-9]{8}" maxLength={8} title="8 digits" />}
         </Field>
         <NewPasswordFields />
         {reset.error && <Alert>{errorMessage(reset.error)}</Alert>}

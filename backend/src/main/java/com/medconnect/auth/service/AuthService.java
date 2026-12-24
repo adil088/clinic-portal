@@ -69,21 +69,25 @@ public class AuthService {
         String perSource = perSource(normalized, ip);
         String perAccount = perAccount(normalized);
         int max = props.security().maxLoginFailures();
-        // the per-account limit is higher, so one stranger cannot easily lock a doctor out
-        if (rateLimiter.count(perSource) >= max || rateLimiter.count(perAccount) >= max * 10L) {
+        Duration window = props.security().loginFailureWindow();
+        // Counted before the slow password check, or many guesses sent at once would all get through.
+        // The per-account limit is higher, so one stranger cannot easily lock a doctor out.
+        if (rateLimiter.hit(perSource, window) > max || rateLimiter.hit(perAccount, window) > max * 10L) {
             throw new BusinessException(ErrorCode.TOO_MANY_REQUESTS, "Too many failed logins; try again later");
         }
 
         AppUser user = users.findByEmail(normalized).orElse(null);
         boolean passwordOk = passwordEncoder.matches(password, user != null ? user.getPasswordHash() : dummyHash);
         if (user == null || !passwordOk) {
-            Duration window = props.security().loginFailureWindow();
-            rateLimiter.hit(perSource, window);
-            rateLimiter.hit(perAccount, window);
+            if (user != null) {
+                auditLog.record(user.getClinicId(), user.getId(), AuditAction.LOGIN_FAILED, "USER",
+                        user.getId().toString(), ip);
+            }
             throw new BusinessException(ErrorCode.UNAUTHORIZED, "Email or password is wrong");
         }
-        requireActive(user);
         rateLimiter.reset(perSource);
+        rateLimiter.undo(perAccount);   // only failures count, whoever caused them
+        requireActive(user);
 
         users.touchLastLogin(user.getId(), Instant.now());
         auditLog.record(user.getClinicId(), user.getId(), AuditAction.LOGIN, "USER", user.getId().toString(), ip);
