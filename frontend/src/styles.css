@@ -93,12 +93,14 @@ textarea { resize: vertical; }
 .topbar nav a.active { text-decoration: underline; text-underline-offset: .35rem; text-decoration-thickness: 2px; }
 .filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 1rem; }
 .filters .field { flex: 0 1 13rem; }
-.reminder { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; padding: .7rem 1rem; }
-.list .reminder > div { padding: 0; }
-.list .reminder .actions { display: flex; gap: 0 1rem; }
-.list .reminder a { display: inline; padding: 0; color: var(--accent); text-decoration: underline; }
-.list .reminder a:hover { background: none; }
-.reschedule { flex-basis: 100%; }
+.entry { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; padding: .7rem 1rem; }
+.list .entry > div { padding: 0; }
+.list .entry .actions { display: flex; gap: 0 1rem; }
+.list .entry a { display: inline; padding: 0; color: var(--accent); text-decoration: underline; }
+.list .entry a:hover { background: none; }
+.below { flex-basis: 100%; }
+
+.tag { font-size: .85rem; font-weight: 600; border: 1px solid; border-radius: 4px; padding: 0 .35rem; }
 
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; margin-bottom: 1rem; }
 .stats .card { margin: 0; padding: .8rem 1rem; }

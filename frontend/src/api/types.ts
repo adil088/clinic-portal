@@ -213,3 +213,84 @@ export interface MonthlyReport {
   whatsapp: { sent: number; delivered: number; failed: number; skipped: number }
   consultationFees: number
 }
+
+export type Plan = 'TRIAL' | 'BASIC' | 'PREMIUM'
+
+export interface ClinicDetails {
+  name: string
+  type: 'CLINIC' | 'HOSPITAL'
+  registrationNo: string | null
+  phone: string | null
+  email: string | null
+  addressLine: string | null
+  city: string | null
+  state: string | null
+  pincode: string | null
+  timezone: string | null
+}
+
+export interface Clinic extends ClinicDetails {
+  id: string
+  status: 'ACTIVE' | 'SUSPENDED'
+  createdAt: string
+}
+
+export interface ClinicSettings {
+  reminderDaysBefore: number
+  reminderSendHour: number
+  quietHoursStart: number
+  quietHoursEnd: number
+  skipPastReminders: boolean
+  whatsappEnabled: boolean
+  smsFallbackEnabled: boolean
+  includeDiagnosis: boolean
+  defaultLanguage: string
+}
+
+export interface StaffMember {
+  id: string
+  fullName: string
+  email: string
+  phone: string | null
+  role: Role
+  status: 'ACTIVE' | 'DISABLED'
+  lastLoginAt: string | null
+}
+
+export interface DoctorDetails {
+  registrationNo: string
+  specialization: string | null
+  qualification: string | null
+  consultationFee: number | null
+}
+
+export interface DoctorProfile extends DoctorDetails {
+  id: string
+  fullName: string
+  hasSignature: boolean
+}
+
+export type MessageStatus = 'PENDING' | 'SENDING' | 'SENT' | 'DELIVERED' | 'READ' | 'FAILED' | 'SKIPPED'
+
+export interface Message {
+  id: string
+  channel: 'WHATSAPP' | 'SMS' | 'EMAIL'
+  recipient: string
+  template: string
+  status: MessageStatus
+  errorCode: string | null
+  errorMessage: string | null
+  attempts: number
+  createdAt: string
+}
+
+export interface ClinicSummary {
+  from: string
+  to: string
+  totalVisits: number
+  uniquePatients: number
+  doctors: { doctorId: string; doctorName: string; visits: number; uniquePatients: number; fees: number }[]
+  topDiagnoses: Count[]
+  whatsapp: { sent: number; delivered: number; failed: number; skipped: number }
+  consultationFees: number
+}

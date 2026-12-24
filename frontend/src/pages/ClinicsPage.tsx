@@ -1,0 +1,116 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { api, errorMessage } from '../api/client'
+import type { Clinic, Page, Plan } from '../api/types'
+import { ClinicFields, FirstPassword, readClinic } from '../components/adminFields'
+import { Alert, ConfirmAction, Field, Pager, QueryState } from '../components/ui'
+import { formatDate } from '../lib/format'
+import { texts } from '../lib/forms'
+
+export function ClinicsPage() {
+  const [adding, setAdding] = useState(false)
+  const [added, setAdded] = useState<{ clinic: string; email: string } | null>(null)
+  const [page, setPage] = useState(0)
+  const query = useQuery({
+    queryKey: ['clinics', page],
+    queryFn: () => api.get<Page<Clinic>>(`/admin/clinics?page=${page}&size=20&sort=createdAt,desc&sort=id`),
+  })
+  return (
+    <>
+      <div className="title-row">
+        <h1>{adding ? 'Add clinic' : 'Clinics'}</h1>
+        {!adding && <button type="button" onClick={() => { setAdded(null); setAdding(true) }}>Add clinic</button>}
+      </div>
+      {added && <Alert kind="success">{added.clinic} is ready. Its admin can sign in as {added.email} and add doctors.</Alert>}
+      {adding ? <AddClinic onClose={(result) => {
+        setAdding(false)
+        setAdded(result)
+        setPage(0)
+      }} /> : (
+        <>
+          <QueryState query={query} />
+          {query.data?.items.length === 0 && <p className="muted">No clinics yet.</p>}
+          {!!query.data?.items.length && <ul className="list">{query.data.items.map((c) => <ClinicRow key={c.id} clinic={c} onChanged={() => setAdded(null)} />)}</ul>}
+          {query.data && <Pager page={page} totalPages={query.data.totalPages} onChange={setPage} />}
+        </>
+      )}
+    </>
+  )
+}
+
+function ClinicRow({ clinic, onChanged }: { clinic: Clinic; onChanged: () => void }) {
+  const queryClient = useQueryClient()
+  const active = clinic.status === 'ACTIVE'
+  const change = useMutation({
+    mutationFn: () => api.patch<Clinic>(`/admin/clinics/${clinic.id}/status`, { status: active ? 'SUSPENDED' : 'ACTIVE' }),
+    onSuccess: () => {
+      onChanged()
+      return queryClient.invalidateQueries({ queryKey: ['clinics'] })
+    },
+  })
+  return (
+    <li className="entry">
+      <div>
+        <span><strong>{clinic.name}</strong> {!active && <span className="tag danger">Suspended</span>}</span>
+        <span className="muted">{[clinic.city, clinic.phone, `Added ${formatDate(clinic.createdAt)}`].filter(Boolean).join(' · ')}</span>
+      </div>
+      <ConfirmAction key={clinic.status} pending={change.isPending} onConfirm={() => change.mutate()}
+        label={active ? 'Suspend' : 'Activate'}
+        confirm={active ? 'Yes, suspend' : 'Yes, activate'}
+        question={active
+          ? `Nobody at ${clinic.name} will be able to sign in, and its messages stop. People already signed in lose access within 15 minutes. No data is deleted.`
+          : `Everyone at ${clinic.name} can sign in again.`} />
+      {change.error && <div className="below"><Alert>{errorMessage(change.error)}</Alert></div>}
+    </li>
+  )
+}
+
+function AddClinic({ onClose }: { onClose: (added: { clinic: string; email: string } | null) => void }) {
+  const queryClient = useQueryClient()
+  const add = useMutation({
+    mutationFn: async (form: FormData) => {
+      const t = texts(form)
+      const clinic = await api.post<Clinic>('/admin/clinics', {
+        clinic: readClinic(form, null),
+        admin: { fullName: t.adminName, email: t.adminEmail, phone: t.adminPhone, password: form.get('password') },
+        plan: t.plan as Plan,
+      })
+      return { clinic: clinic.name, email: t.adminEmail! }
+    },
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: ['clinics'] })
+      onClose(result)
+    },
+  })
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); if (!add.isPending) add.mutate(new FormData(e.currentTarget)) }}>
+      <section className="card">
+        <h2>Clinic</h2>
+        <ClinicFields />
+        <Field label="Plan" hint="Only recorded for now; nothing is blocked when a trial ends">
+          {(p) => (
+            <select {...p} name="plan" className="narrow">
+              <option value="TRIAL">Trial (30 days)</option>
+              <option value="BASIC">Basic</option>
+              <option value="PREMIUM">Premium</option>
+            </select>
+          )}
+        </Field>
+      </section>
+      <section className="card">
+        <h2>Clinic admin</h2>
+        <div className="grid">
+          <Field label="Admin name">{(p) => <input {...p} name="adminName" required maxLength={150} autoComplete="off" />}</Field>
+          <Field label="Admin email" hint="Used to sign in">{(p) => <input {...p} name="adminEmail" type="email" required maxLength={150} autoComplete="off" />}</Field>
+          <Field label="Admin phone">{(p) => <input {...p} name="adminPhone" type="tel" maxLength={20} autoComplete="off" />}</Field>
+        </div>
+        <FirstPassword />
+      </section>
+      {add.error && <Alert>{errorMessage(add.error)}</Alert>}
+      <div className="actions">
+        <button type="submit" disabled={add.isPending}>{add.isPending ? 'Adding…' : 'Add clinic'}</button>
+        <button type="button" className="secondary" onClick={() => onClose(null)}>Cancel</button>
+      </div>
+    </form>
+  )
+}

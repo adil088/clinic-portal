@@ -118,7 +118,7 @@ function ReminderRow({ reminder: r, isDoctor }: { reminder: Reminder; isDoctor: 
   }
 
   return (
-    <li className="reminder">
+    <li className="entry">
       <div>
         <span>
           <strong>{isDoctor ? <Link to={`/patients/${r.patientId}`}>{r.patientName}</Link> : r.patientName}</strong>{' '}
@@ -140,7 +140,7 @@ function ReminderRow({ reminder: r, isDoctor }: { reminder: Reminder; isDoctor: 
         </div>
       )}
       {mode === 'time' && (
-        <form className="reschedule" onSubmit={saveTime} noValidate>
+        <form className="below" onSubmit={saveTime} noValidate>
           <Field label="Send at" error={timeError} hint={`The message still names ${formatDay(r.dueDate)} as the due date`}>
             {(p) => <input {...p} type="datetime-local" className="narrow" autoFocus value={time} onChange={(e) => setTime(e.target.value)} />}
           </Field>
@@ -151,7 +151,7 @@ function ReminderRow({ reminder: r, isDoctor }: { reminder: Reminder; isDoctor: 
         </form>
       )}
       {mode === 'cancel' && (
-        <div className="reschedule">
+        <div className="below">
           <p>No reminder will be sent to {r.patientName}.</p>
           <div className="actions">
             <button type="button" autoFocus disabled={change.isPending} onClick={() => change.mutate({ action: 'CANCEL' })}>Yes, cancel it</button>
@@ -159,7 +159,7 @@ function ReminderRow({ reminder: r, isDoctor }: { reminder: Reminder; isDoctor: 
           </div>
         </div>
       )}
-      {change.error && <div className="reschedule"><Alert>{errorMessage(change.error)}</Alert></div>}
+      {change.error && <div className="below"><Alert>{errorMessage(change.error)}</Alert></div>}
     </li>
   )
 }

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { age, indianMobile, isPrintable, recentMonths, today, toLocalInput } from './format'
+import { age, formatHour, indianMobile, isPrintable, recentMonths, today, toLocalInput } from './format'
+import { suggestPassword, texts } from './forms'
 import { emptyItem, emptyVisit, toRequest, validateVisit, type VisitForm } from './visitForm'
 
 const DAY = '2026-12-24'
@@ -30,6 +31,8 @@ describe('format', () => {
     expect(recentMonths(3, new Date(2027, 0, 31))).toEqual(['2027-01', '2026-12', '2026-11'])
   })
 
+  test('hours', () => expect([0, 9, 12, 20].map(formatHour)).toEqual(['12 am', '9 am', '12 pm', '8 pm']))
+
   test('datetime-local value', () => expect(toLocalInput(now)).toBe('2026-12-24T01:00'))
 
   test('mobile numbers', () => {
@@ -42,6 +45,20 @@ describe('format', () => {
   test('text the PDF font cannot draw', () => {
     expect(isPrintable('Ravi – “½ tablet”\nafter food')).toBe(true)
     expect(isPrintable('रवि')).toBe(false)
+  })
+})
+
+describe('admin forms', () => {
+  test('empty fields become null', () => {
+    const form = new FormData()
+    form.set('name', ' City Clinic ')
+    form.set('phone', '  ')
+    expect(texts(form)).toEqual({ name: 'City Clinic', phone: null })
+  })
+
+  test('suggested passwords fit the rules and differ', () => {
+    expect(suggestPassword()).toMatch(/^[a-z2-9]{4}(-[a-z2-9]{4}){2}$/)
+    expect(suggestPassword()).not.toBe(suggestPassword())
   })
 })
 

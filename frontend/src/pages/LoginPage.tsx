@@ -30,6 +30,7 @@ export function LoginPage() {
     <main className="login">
       <form className="card" onSubmit={submit}>
         <h1>Clinic Portal</h1>
+        {session.status === 'signedOut' && session.notice && !error && <Alert kind="success">{session.notice}</Alert>}
         {error && <Alert>{error}</Alert>}
         <Field label="Email">
           {(p) => <input {...p} type="email" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />}

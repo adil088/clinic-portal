@@ -23,17 +23,17 @@ async function newClinic(request: APIRequestContext) {
   const desk = `desk-${tag}@test.local`
   await call(request, 'POST', '/clinic/users', { fullName: 'Dr. Asha Mehta', email: doctor, password: PASSWORD, role: 'DOCTOR', doctor: { registrationNo: 'MH-1' } }, admin)
   await call(request, 'POST', '/clinic/users', { fullName: 'Front Desk', email: desk, password: PASSWORD, role: 'RECEPTIONIST' }, admin)
-  return { doctor, desk }
+  return { doctor, desk, admin: `admin-${tag}@test.local` }
 }
 
 const newPhone = () => `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`
 
-async function signIn(page: Page, email: string) {
+async function signIn(page: Page, email: string, home = 'Patients', password = PASSWORD) {
   await page.goto('/')
   await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(PASSWORD)
+  await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { name: 'Patients' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: home })).toBeVisible()
 }
 
 async function register(page: Page, phone: string, name: string, consent = true) {
@@ -260,4 +260,156 @@ test('monthly report shows the numbers and downloads', async ({ page, request },
   await expect(page.getByText('No visits in this month')).toBeVisible()
   await page.getByRole('button', { name: 'Recalculate' }).click()
   await expect(page.getByText('The report is up to date')).toBeVisible()
+})
+
+test('super admin adds a clinic, its admin adds staff, and access can be taken away', async ({ page, request }, info) => {
+  const shot = (name: string) => page.screenshot({ path: `test-results/shots/${info.project.name}-${name}.png`, fullPage: true })
+  const tag = crypto.randomUUID().slice(0, 8)
+  const signOut = () => page.getByRole('button', { name: 'Sign out' }).click()
+  await signIn(page, 'admin@medconnect.local', 'Clinics')
+  await page.getByRole('button', { name: 'Add clinic' }).click()
+  await page.getByLabel('Clinic name').fill(`City Clinic ${tag}`)
+  await page.getByLabel('City').fill('Pune')
+  await page.getByLabel('Admin name').fill('Neha Shah')
+  await page.getByLabel('Admin email').fill(`neha-${tag}@test.local`)
+  await page.getByRole('button', { name: 'Suggest a password' }).click()
+  const password = await page.getByLabel('First password').inputValue()
+  await noSideScroll(page)
+  await shot('add-clinic')
+  await page.getByRole('button', { name: 'Add clinic' }).click()
+  await expect(page.getByText(`City Clinic ${tag} is ready`)).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: tag })).toBeVisible()
+  await signOut()
+
+  await signIn(page, `neha-${tag}@test.local`, 'Overview', password)
+  await page.getByRole('link', { name: 'Staff', exact: true }).click()
+  await page.getByRole('button', { name: 'Add person' }).click()
+  await page.getByLabel('Full name').fill('Dr. Vikram Rao')
+  await page.getByLabel('Email').fill(`rao-${tag}@test.local`)
+  await page.getByLabel('First password').fill('short')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Add person' })).toBeVisible() // refused: no registration number, short password
+  await page.getByLabel('Medical registration number').fill('MH-777')
+  await page.getByLabel('First password').fill(PASSWORD)
+  await noSideScroll(page)
+  await shot('add-person')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(page.getByText(`Dr. Vikram Rao can now sign in`)).toBeVisible()
+  await page.getByRole('button', { name: 'Add person' }).click()
+  await page.getByLabel('Role').selectOption('RECEPTIONIST')
+  await expect(page.getByLabel('Medical registration number')).toHaveCount(0)
+  await page.getByLabel('Full name').fill('Front Desk')
+  await page.getByLabel('Email').fill(`rao-${tag}@test.local`)
+  await page.getByLabel('First password').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('already registered')
+  await page.getByLabel('Email').fill(`front-${tag}@test.local`)
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  const desk = page.getByRole('listitem').filter({ hasText: 'Front Desk' })
+  await desk.getByRole('button', { name: 'Disable' }).click()
+  await desk.getByRole('button', { name: 'Yes, disable' }).click()
+  await expect(desk.getByText('Disabled')).toBeVisible()
+  await expect(page.getByText('can now sign in')).toHaveCount(0)
+  await expect(page.getByRole('listitem').filter({ hasText: '(you)' }).getByRole('button')).toHaveCount(0)
+  await noSideScroll(page)
+  await shot('staff')
+  await signOut()
+  await signIn(page, `rao-${tag}@test.local`)
+  await signOut()
+
+  const refused = async (email: string) =>
+    expect((await request.post(`${API}/auth/login`, { data: { email, password: PASSWORD } })).status()).toBe(403)
+  await refused(`front-${tag}@test.local`)
+  await signIn(page, 'admin@medconnect.local', 'Clinics')
+  const clinic = page.getByRole('listitem').filter({ hasText: tag })
+  await clinic.getByRole('button', { name: 'Suspend' }).click()
+  await clinic.getByRole('button', { name: 'Yes, suspend' }).click()
+  await expect(clinic.getByText('Suspended')).toBeVisible()
+  await refused(`rao-${tag}@test.local`)
+  await clinic.getByRole('button', { name: 'Activate' }).click()
+  await clinic.getByRole('button', { name: 'Yes, activate' }).click()
+  await expect(clinic.getByRole('button', { name: 'Suspend' })).toBeVisible()
+  await page.goto('/staff') // not for this role
+  await expect(page.getByRole('heading', { name: 'Clinics' })).toBeVisible()
+})
+
+test('clinic admin changes settings and follows up messages; doctor sets signature and password', async ({ page, request }, info) => {
+  const shot = (name: string) => page.screenshot({ path: `test-results/shots/${info.project.name}-${name}.png`, fullPage: true })
+  const { admin, doctor } = await newClinic(request)
+  const token = (await call(request, 'POST', '/auth/login', { email: doctor, password: PASSWORD })).accessToken
+  await call(request, 'POST', '/visits', {
+    patient: { phone: newPhone(), fullName: 'Ravi Kumar' }, visitType: 'NEW', diagnoses: [{ freeText: 'Dengue', primary: true }],
+    prescription: { items: [{ medicineName: 'Dolo', frequency: 'SOS', durationDays: 3 }] },
+  }, token)
+  await signIn(page, admin, 'Overview')
+  await expect(page.getByRole('row', { name: /Asha Mehta/ })).toContainText('1')
+  await noSideScroll(page)
+  await shot('overview')
+
+  await page.getByRole('link', { name: 'Clinic', exact: true }).click()
+  await page.getByLabel('Clinic name').fill('सिटी क्लिनिक')
+  await page.getByRole('button', { name: 'Save details' }).click()
+  await expect(page.getByLabel('Clinic name')).toBeFocused()
+  await expect(page.getByText('Clinic details saved')).toHaveCount(0)
+  await page.getByLabel('Clinic name').fill('Sunrise Clinic')
+  await page.getByRole('button', { name: 'Save details' }).click()
+  await expect(page.getByText('Clinic details saved')).toBeVisible()
+  await page.getByLabel('Remind this many days before').fill('3')
+  await page.getByLabel('No reminders from').selectOption('21')
+  await page.getByLabel(/Print the diagnosis/).check()
+  await page.getByRole('button', { name: 'Save settings' }).click()
+  await expect(page.getByText('Settings saved')).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel('Clinic name')).toHaveValue('Sunrise Clinic')
+  await expect(page.getByLabel('Remind this many days before')).toHaveValue('3')
+  await expect(page.getByLabel('No reminders from')).toHaveValue('21')
+  await expect(page.getByLabel(/Print the diagnosis/)).toBeChecked()
+  await expect(page.getByLabel(/Send prescriptions/)).toBeChecked()
+  await noSideScroll(page)
+  await shot('clinic')
+
+  await page.getByRole('link', { name: 'Messages', exact: true }).click()
+  await expect(page.getByText('No failed messages')).toBeVisible()
+  await page.getByLabel('Show').selectOption('SKIPPED')
+  await expect(page.getByText('The patient has not agreed to these messages')).toBeVisible({ timeout: 15_000 })
+  await page.getByRole('button', { name: 'Send again' }).click()
+  await expect(page.getByText('Still not sent')).toBeVisible()
+  await noSideScroll(page)
+  await shot('messages')
+  await page.getByRole('button', { name: 'Sign out' }).click()
+
+  await signIn(page, doctor)
+  await page.getByRole('link', { name: 'Dr. Asha Mehta, account' }).click()
+  await page.getByLabel('Consultation fee (₹)').fill('500')
+  await page.getByRole('button', { name: 'Save details' }).click()
+  await expect(page.getByText('Doctor details saved')).toBeVisible()
+  await page.getByLabel('Signature image').setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('not an image') })
+  await expect(page.getByText('This file cannot be read')).toBeVisible()
+  // larger than the upload limit, like a phone photo
+  const photo = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1200
+    const context = canvas.getContext('2d')!
+    const data = context.createImageData(1200, 1200)
+    for (let i = 0; i < data.data.length; i++) data.data[i] = Math.random() * 256
+    context.putImageData(data, 0, 0)
+    return canvas.toDataURL('image/png').split(',')[1]!
+  })
+  await page.getByLabel('Signature image').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64') })
+  await expect(page.getByText('Your signature is printed on new prescriptions')).toBeVisible()
+  await noSideScroll(page)
+  await shot('account')
+
+  await page.getByLabel('Current password').fill(PASSWORD)
+  await page.getByLabel('New password', { exact: true }).fill('Another#54321')
+  await page.getByLabel('Repeat new password').fill('Another#54322')
+  await page.getByRole('button', { name: 'Change password' }).click()
+  await expect(page.getByText('The two new passwords differ')).toBeVisible()
+  await page.getByLabel('Repeat new password').fill('Another#54321')
+  await page.getByRole('button', { name: 'Change password' }).click()
+  await expect(page.getByText('Password changed. Sign in with the new one.')).toBeVisible()
+  await page.getByLabel('Email').fill(doctor)
+  await page.getByLabel('Password').fill('Another#54321')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('link', { name: 'Dr. Asha Mehta, account' })).toBeVisible()
 })

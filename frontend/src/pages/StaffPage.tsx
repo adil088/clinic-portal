@@ -1,0 +1,115 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { api, errorMessage } from '../api/client'
+import { useSession } from '../api/session'
+import type { Page, Role, StaffMember } from '../api/types'
+import { DoctorFields, FirstPassword, readDoctor } from '../components/adminFields'
+import { Alert, ConfirmAction, Field, Pager, PrintableInput, QueryState } from '../components/ui'
+import { formatDateTime } from '../lib/format'
+import { texts } from '../lib/forms'
+
+const ROLES: Record<Exclude<Role, 'SUPER_ADMIN'>, string> = { DOCTOR: 'Doctor', RECEPTIONIST: 'Receptionist', CLINIC_ADMIN: 'Clinic admin' }
+
+export function StaffPage() {
+  const [adding, setAdding] = useState(false)
+  const [added, setAdded] = useState<StaffMember | null>(null)
+  const [page, setPage] = useState(0)
+  const query = useQuery({
+    queryKey: ['staff', page],
+    queryFn: () => api.get<Page<StaffMember>>(`/clinic/users?page=${page}&size=20&sort=fullName&sort=id`),
+  })
+  return (
+    <>
+      <div className="title-row">
+        <h1>{adding ? 'Add person' : 'Staff'}</h1>
+        {!adding && <button type="button" onClick={() => { setAdded(null); setAdding(true) }}>Add person</button>}
+      </div>
+      {added && <Alert kind="success">{added.fullName} can now sign in as {added.email}.</Alert>}
+      {adding ? <AddPerson onClose={(person) => {
+        setAdding(false)
+        setAdded(person)
+      }} /> : (
+        <>
+          <QueryState query={query} />
+          {query.data && <ul className="list">{query.data.items.map((s) => <StaffRow key={s.id} person={s} onChanged={() => setAdded(null)} />)}</ul>}
+          {query.data && <Pager page={page} totalPages={query.data.totalPages} onChange={setPage} />}
+        </>
+      )}
+    </>
+  )
+}
+
+function StaffRow({ person, onChanged }: { person: StaffMember; onChanged: () => void }) {
+  const queryClient = useQueryClient()
+  const session = useSession()
+  const me = session.status === 'signedIn' && session.user.id === person.id
+  const active = person.status === 'ACTIVE'
+  const change = useMutation({
+    mutationFn: () => api.patch<StaffMember>(`/clinic/users/${person.id}/status`, { status: active ? 'DISABLED' : 'ACTIVE' }),
+    onSuccess: () => {
+      onChanged()
+      return queryClient.invalidateQueries({ queryKey: ['staff'] })
+    },
+  })
+  return (
+    <li className="entry">
+      <div>
+        <span>
+          <strong>{person.fullName}</strong> <span className="muted">{person.role !== 'SUPER_ADMIN' && ROLES[person.role]}{me && ' (you)'}</span>{' '}
+          {!active && <span className="tag danger">Disabled</span>}
+        </span>
+        <span className="muted">{[person.email, person.phone].filter(Boolean).join(' · ')}</span>
+        <span className="muted">{person.lastLoginAt ? `Last signed in ${formatDateTime(person.lastLoginAt)}` : 'Has not signed in yet'}</span>
+      </div>
+      {!me && (
+        <ConfirmAction key={person.status} pending={change.isPending} onConfirm={() => change.mutate()}
+          label={active ? 'Disable' : 'Enable'}
+          confirm={active ? 'Yes, disable' : 'Yes, enable'}
+          question={active
+            ? `${person.fullName} will not be able to sign in, and loses access within 15 minutes if signed in now. Their records stay.`
+            : `${person.fullName} can sign in again with the same password.`} />
+      )}
+      {change.error && <div className="below"><Alert>{errorMessage(change.error)}</Alert></div>}
+    </li>
+  )
+}
+
+function AddPerson({ onClose }: { onClose: (person: StaffMember | null) => void }) {
+  const queryClient = useQueryClient()
+  const [role, setRole] = useState<keyof typeof ROLES>('DOCTOR')
+  const add = useMutation({
+    mutationFn: (form: FormData) => {
+      const { fullName, email, phone } = texts(form)
+      return api.post<StaffMember>('/clinic/users', {
+        fullName, email, phone, password: form.get('password'), role, doctor: role === 'DOCTOR' ? readDoctor(form) : null,
+      })
+    },
+    onSuccess: (person) => {
+      void queryClient.invalidateQueries({ queryKey: ['staff'] })
+      onClose(person)
+    },
+  })
+  return (
+    <form className="card" onSubmit={(e) => { e.preventDefault(); if (!add.isPending) add.mutate(new FormData(e.currentTarget)) }}>
+      <Field label="Role" hint={role === 'CLINIC_ADMIN' ? 'Manages staff and settings; cannot see patients' : role === 'RECEPTIONIST' ? 'Finds and registers patients; sees no medical data' : undefined}>
+        {(p) => (
+          <select {...p} className="narrow" value={role} onChange={(e) => setRole(e.target.value as keyof typeof ROLES)}>
+            {Object.entries(ROLES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        )}
+      </Field>
+      <div className="grid">
+        <Field label="Full name">{(p) => <PrintableInput {...p} name="fullName" required maxLength={150} autoComplete="off" />}</Field>
+        <Field label="Email" hint="Used to sign in">{(p) => <input {...p} name="email" type="email" required maxLength={150} autoComplete="off" />}</Field>
+        <Field label="Phone" hint={role === 'DOCTOR' ? 'The monthly report is sent here on WhatsApp' : undefined}>{(p) => <input {...p} name="phone" type="tel" maxLength={20} autoComplete="off" />}</Field>
+      </div>
+      {role === 'DOCTOR' && <DoctorFields />}
+      <FirstPassword />
+      {add.error && <Alert>{errorMessage(add.error)}</Alert>}
+      <div className="actions">
+        <button type="submit" disabled={add.isPending}>{add.isPending ? 'Adding…' : 'Add'}</button>
+        <button type="button" className="secondary" onClick={() => onClose(null)}>Cancel</button>
+      </div>
+    </form>
+  )
+}

@@ -1,11 +1,16 @@
 import { createBrowserRouter, Navigate } from 'react-router'
-import { AppLayout, DoctorOnly } from './components/AppLayout'
+import { AppLayout, Home, Only } from './components/AppLayout'
+import { AccountPage } from './pages/AccountPage'
+import { ClinicPage } from './pages/ClinicPage'
+import { ClinicsPage } from './pages/ClinicsPage'
 import { LoginPage } from './pages/LoginPage'
+import { MessagesPage } from './pages/MessagesPage'
 import { NewPatientPage } from './pages/NewPatientPage'
+import { OverviewPage } from './pages/OverviewPage'
 import { PatientPage } from './pages/PatientPage'
-import { PatientSearchPage } from './pages/PatientSearchPage'
 import { RemindersPage } from './pages/RemindersPage'
 import { ReportPage } from './pages/ReportPage'
+import { StaffPage } from './pages/StaffPage'
 import { EditVisitPage, NewVisitPage } from './pages/VisitFormPage'
 import { VisitPage } from './pages/VisitPage'
 
@@ -14,11 +19,27 @@ export const router = createBrowserRouter([
   {
     element: <AppLayout />,
     children: [
-      { path: '/', element: <PatientSearchPage /> },
-      { path: '/patients/new', element: <NewPatientPage /> },
-      { path: '/reminders', element: <RemindersPage /> },
+      { path: '/', element: <Home /> },
+      { path: '/account', element: <AccountPage /> },
+      { element: <Only roles={['SUPER_ADMIN']} />, children: [{ path: '/clinics', element: <ClinicsPage /> }] },
       {
-        element: <DoctorOnly />,
+        element: <Only roles={['CLINIC_ADMIN']} />,
+        children: [
+          { path: '/overview', element: <OverviewPage /> },
+          { path: '/staff', element: <StaffPage /> },
+          { path: '/messages', element: <MessagesPage /> },
+          { path: '/clinic', element: <ClinicPage /> },
+        ],
+      },
+      {
+        element: <Only roles={['DOCTOR', 'RECEPTIONIST']} />,
+        children: [
+          { path: '/patients/new', element: <NewPatientPage /> },
+          { path: '/reminders', element: <RemindersPage /> },
+        ],
+      },
+      {
+        element: <Only roles={['DOCTOR']} />,
         children: [
           { path: '/patients/:patientId', element: <PatientPage /> },
           { path: '/patients/:patientId/visits/new', element: <NewVisitPage /> },
