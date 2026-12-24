@@ -12,8 +12,11 @@ import com.medconnect.notification.channel.OutboundMessage;
 import com.medconnect.notification.channel.SendResult;
 import com.medconnect.notification.entity.MessageTemplate;
 import com.medconnect.notification.entity.Notification;
+import com.medconnect.notification.entity.NotificationPayload;
 import com.medconnect.notification.repository.MessageTemplateRepository;
 import com.medconnect.notification.repository.NotificationRepository;
+import com.medconnect.patient.entity.Patient;
+import com.medconnect.patient.service.PatientService;
 import com.medconnect.tenant.service.ClinicSettingService;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
@@ -27,6 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -50,6 +54,7 @@ public class NotificationDispatcher {
     private final MessageTemplateRepository templates;
     private final NotificationService notificationService;
     private final ClinicSettingService settingService;
+    private final PatientService patientService;
     private final StorageService storage;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
@@ -60,13 +65,15 @@ public class NotificationDispatcher {
 
     public NotificationDispatcher(NotificationRepository notifications, MessageTemplateRepository templates,
                                   NotificationService notificationService, ClinicSettingService settingService,
-                                  StorageService storage, ApplicationEventPublisher events, TransactionTemplate tx,
+                                  PatientService patientService, StorageService storage,
+                                  ApplicationEventPublisher events, TransactionTemplate tx,
                                   MeterRegistry metrics, Clock clock, AppProperties props,
                                   List<MessageChannelSender> senders) {
         this.notifications = notifications;
         this.templates = templates;
         this.notificationService = notificationService;
         this.settingService = settingService;
+        this.patientService = patientService;
         this.storage = storage;
         this.events = events;
         this.tx = tx;
@@ -108,6 +115,7 @@ public class NotificationDispatcher {
         MessageTemplate template = templates.findByCodeAndLanguage(n.getTemplateCode(), n.getLanguage())
                 .or(() -> templates.findByCodeAndLanguage(n.getTemplateCode(), "en"))
                 .orElseThrow(() -> new IllegalStateException("No template " + n.getTemplateCode()));
+        if (n.getPatientId() != null) useCurrentDetails(n);
         n.setStatus(NotificationStatus.SENDING);
         n.setAttempts(n.getAttempts() + 1);
         n.setLastAttemptAt(clock.instant());
@@ -120,6 +128,16 @@ public class NotificationDispatcher {
         return new Claim(n.getChannel(), new OutboundMessage(n.getRecipient(), template.getProviderTemplate(),
                 template.getLanguage(), payload.params(), template.getSubject(), text, payload.documentKey(),
                 payload.documentFileName(), settingService.get(n.getClinicId()).getWhatsappPhoneNumberId()));
+    }
+
+    /** A corrected number or name must also reach retries and messages that are sent again. */
+    private void useCurrentDetails(Notification n) {
+        Patient patient = patientService.getLink(n.getPatientId()).getPatient();
+        n.setRecipient(patient.getPhone());
+        var payload = n.getPayload();
+        List<String> params = new ArrayList<>(payload.params());
+        params.set(0, patient.getFullName());   // {1} in every template for patients
+        n.setPayload(new NotificationPayload(params, payload.documentKey(), payload.documentFileName()));
     }
 
     private void complete(UUID id, SendResult result) {

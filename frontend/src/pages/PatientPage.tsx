@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client'
 import type { Page, PatientProfile, VisitSummary } from '../api/types'
+import { BloodGroupField } from '../components/PatientFields'
 import { Alert, Field, Pager, QueryState } from '../components/ui'
 import { formatDateTime, personLine, visitTypeLabel } from '../lib/format'
 
@@ -13,6 +14,7 @@ export function PatientPage() {
 
 function PatientView({ id }: { id: string }) {
   const [page, setPage] = useState(0)
+  const notice = (useLocation().state as { notice?: string } | null)?.notice
   const profile = useQuery({ queryKey: ['patient', id], queryFn: () => api.get<PatientProfile>(`/patients/${id}`) })
   const visits = useQuery({
     queryKey: ['patient-visits', id, page],
@@ -22,10 +24,12 @@ function PatientView({ id }: { id: string }) {
   const patient = profile.data
   return (
     <>
+      {notice && <Alert kind="success">{notice}</Alert>}
       <div className="title-row">
         <div>
           <h1>{patient.fullName}</h1>
           <p className="muted">{[personLine(patient), patient.bloodGroup, patient.phone, patient.mrn].filter(Boolean).join(' · ')}</p>
+          <Link to={`/patients/${id}/correct`}>Correct details</Link>
         </div>
         <Link className="button" to={`/patients/${id}/visits/new`}>New visit</Link>
       </div>
@@ -53,9 +57,9 @@ function PatientView({ id }: { id: string }) {
 
 function MedicalInfo({ patient }: { patient: PatientProfile }) {
   const queryClient = useQueryClient()
-  const [draft, setDraft] = useState<{ allergies: string; chronicNotes: string } | null>(null)
+  const [draft, setDraft] = useState<{ allergies: string; chronicNotes: string; bloodGroup: string } | null>(null)
   const save = useMutation({
-    mutationFn: (body: { allergies: string | null; chronicNotes: string | null }) =>
+    mutationFn: (body: Pick<PatientProfile, 'allergies' | 'chronicNotes' | 'bloodGroup' | 'abhaId'>) =>
       api.put<PatientProfile>(`/patients/${patient.id}/medical-info`, body),
     onSuccess: (updated) => {
       queryClient.setQueryData(['patient', patient.id], updated)
@@ -69,17 +73,21 @@ function MedicalInfo({ patient }: { patient: PatientProfile }) {
           <dt>Allergies</dt><dd className={patient.allergies ? 'danger' : 'muted'}>{patient.allergies ?? 'None recorded'}</dd>
           <dt>Long-term conditions</dt><dd className={patient.chronicNotes ? '' : 'muted'}>{patient.chronicNotes ?? 'None recorded'}</dd>
         </dl>
-        <button type="button" className="link" onClick={() => setDraft({ allergies: patient.allergies ?? '', chronicNotes: patient.chronicNotes ?? '' })}>Edit allergies and conditions</button>
+        <button type="button" className="link" onClick={() => setDraft({ allergies: patient.allergies ?? '', chronicNotes: patient.chronicNotes ?? '', bloodGroup: patient.bloodGroup ?? '' })}>Edit allergies and conditions</button>
       </section>
     )
   }
   return (
     <form className="card" onSubmit={(e) => {
       e.preventDefault()
-      save.mutate({ allergies: draft.allergies.trim() || null, chronicNotes: draft.chronicNotes.trim() || null })
+      save.mutate({
+        allergies: draft.allergies.trim() || null, chronicNotes: draft.chronicNotes.trim() || null,
+        bloodGroup: draft.bloodGroup || null, abhaId: patient.abhaId,
+      })
     }}>
       <Field label="Allergies">{(p) => <textarea {...p} rows={2} maxLength={5000} autoFocus value={draft.allergies} onChange={(e) => setDraft({ ...draft, allergies: e.target.value })} />}</Field>
       <Field label="Long-term conditions">{(p) => <textarea {...p} rows={2} maxLength={5000} value={draft.chronicNotes} onChange={(e) => setDraft({ ...draft, chronicNotes: e.target.value })} />}</Field>
+      <div className="narrow"><BloodGroupField value={draft.bloodGroup} onChange={(bloodGroup) => setDraft({ ...draft, bloodGroup })} /></div>
       {save.error && <Alert>{errorMessage(save.error)}</Alert>}
       <div className="actions">
         <button type="submit" disabled={save.isPending}>Save</button>

@@ -56,11 +56,15 @@ export interface PatientProfile extends PatientSummary {
   firstVisitAt: string | null
 }
 
-export interface RegisterPatient {
+/** What reception may see and correct. */
+export interface PatientDetails {
   phone: string
   fullName: string
   gender: Gender | null
   dateOfBirth: string | null
+}
+
+export interface RegisterPatient extends PatientDetails {
   bloodGroup: string | null
   whatsappConsent: boolean
 }

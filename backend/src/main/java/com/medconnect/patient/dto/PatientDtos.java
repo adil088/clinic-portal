@@ -24,13 +24,14 @@ public final class PatientDtos {
                                @Pattern(regexp = BLOOD_GROUP, message = "must be like O+ or AB-") String bloodGroup,
                                Boolean whatsappConsent) {}
 
+    /** Only what reception may see and change; the rest is in MedicalInfoRequest. */
     public record UpdatePatientRequest(@NotBlank @Size(max = 20) String phone,
                                        @NotBlank @Size(max = 150) String fullName, Gender gender,
-                                       @PastOrPresent LocalDate dateOfBirth,
-                                       @Pattern(regexp = BLOOD_GROUP, message = "must be like O+ or AB-") String bloodGroup,
-                                       @Size(max = 20) String abhaId) {}
+                                       @PastOrPresent LocalDate dateOfBirth) {}
 
-    public record MedicalInfoRequest(@Size(max = 5000) String allergies, @Size(max = 5000) String chronicNotes) {}
+    public record MedicalInfoRequest(@Size(max = 5000) String allergies, @Size(max = 5000) String chronicNotes,
+                                     @Pattern(regexp = BLOOD_GROUP, message = "must be like O+ or AB-") String bloodGroup,
+                                     @Size(max = 20) String abhaId) {}
 
     public record ConsentRequest(@NotNull Channel channel, @NotNull Boolean granted) {}
 
