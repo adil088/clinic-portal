@@ -267,6 +267,19 @@ class ClinicFlowIT extends IntegrationTestBase {
     }
 
     @Test
+    void remindersAreListedInBothDirections() {
+        TestClinic clinic = newClinic();
+        for (int days : new int[]{20, 30}) {
+            post("/api/v1/visits", clinic.doctor(), visit(patient(newPhone(), "Course " + days, true),
+                    List.of(medicine("Metformin", days)))).data();
+        }
+        String path = "/api/v1/reminders?status=PENDING&newestFirst=";
+        eventually(() -> assertThat(get(path + false, clinic.doctor()).data().path("totalElements").asInt()).isEqualTo(2));
+        assertThat(get(path + false, clinic.doctor()).data().at("/items/0/patientName").asText()).isEqualTo("Course 20");
+        assertThat(get(path + true, clinic.doctor()).data().at("/items/0/patientName").asText()).isEqualTo("Course 30");
+    }
+
+    @Test
     void doctorCanRescheduleAndCancelReminders() {
         TestClinic clinic = newClinic();
         String visitId = post("/api/v1/visits", clinic.doctor(),

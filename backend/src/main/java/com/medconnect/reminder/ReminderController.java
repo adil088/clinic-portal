@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,9 +35,11 @@ public class ReminderController {
             @RequestParam(required = false) ReminderStatus status,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue = "false") boolean newestFirst,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.ok(PageResponse.of(reminderService.list(status, from, to,
-                PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 100)))));
+                PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 100),
+                        Sort.by(newestFirst ? Sort.Direction.DESC : Sort.Direction.ASC, "scheduledAt", "id")))));
     }
 
     @PatchMapping("/{id}")

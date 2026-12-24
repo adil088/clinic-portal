@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router'
 import { api } from '../api/client'
 import { useSession } from '../api/session'
 import type { Page, PatientSummary } from '../api/types'
-import { Alert, Field, QueryState } from '../components/ui'
+import { Alert, Field, Pager, QueryState } from '../components/ui'
 import { formatDate, indianMobile, personLine } from '../lib/format'
 
 export function PatientSearchPage() {
@@ -60,13 +60,7 @@ export function PatientSearchPage() {
             })}
           </ul>
         ))}
-      {enabled && query.data && query.data.totalPages > 1 && (
-        <div className="pager">
-          <button type="button" className="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button>
-          <span>Page {page + 1} of {query.data.totalPages}</span>
-          <button type="button" className="secondary" disabled={page + 1 >= query.data.totalPages} onClick={() => setPage(page + 1)}>Next</button>
-        </div>
-      )}
+      {enabled && query.data && <Pager page={page} totalPages={query.data.totalPages} onChange={setPage} />}
     </>
   )
 }

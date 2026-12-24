@@ -36,7 +36,6 @@ public interface ReminderRepository extends JpaRepository<Reminder, UUID> {
 
     @Query(value = RESPONSE + """
             where r.clinicId = :clinicId and r.status in :statuses and r.scheduledAt >= :from and r.scheduledAt < :to
-            order by r.scheduledAt, r.id
             """, countQuery = """
             select count(r) from Reminder r
             where r.clinicId = :clinicId and r.status in :statuses and r.scheduledAt >= :from and r.scheduledAt < :to

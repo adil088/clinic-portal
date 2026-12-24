@@ -47,3 +47,20 @@ export function indianMobile(input: string) {
  */
 export const isPrintable = (text: string) => /^[\t\n\r\x20-\x7e\xa0-\xff–—‘’“”•…]*$/.test(text)
 export const NOT_PRINTABLE = 'Use English letters; other scripts cannot be printed on the prescription yet'
+
+/** Value of a datetime-local input, in this device's time zone. */
+export function toLocalInput(date: Date) {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${today(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+/** The current month first, as "2026-12". */
+export function recentMonths(count: number, now = new Date()) {
+  return Array.from({ length: count }, (_, i) => today(new Date(now.getFullYear(), now.getMonth() - i, 1)).slice(0, 7))
+}
+
+const month = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' })
+export const formatMonth = (value: string) => month.format(new Date(`${value}-01T00:00:00`))
+
+const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
+export const formatRupees = (amount: number) => rupees.format(amount)

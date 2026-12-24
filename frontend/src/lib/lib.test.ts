@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { age, indianMobile, isPrintable, today } from './format'
+import { age, indianMobile, isPrintable, recentMonths, today, toLocalInput } from './format'
 import { emptyItem, emptyVisit, toRequest, validateVisit, type VisitForm } from './visitForm'
 
 const DAY = '2026-12-24'
@@ -25,6 +25,12 @@ describe('format', () => {
   })
 
   test('today is the local day', () => expect(today(now)).toBe(DAY))
+
+  test('recent months cross the year, also from the 31st', () => {
+    expect(recentMonths(3, new Date(2027, 0, 31))).toEqual(['2027-01', '2026-12', '2026-11'])
+  })
+
+  test('datetime-local value', () => expect(toLocalInput(now)).toBe('2026-12-24T01:00'))
 
   test('mobile numbers', () => {
     for (const ok of ['9876543210', '+91 98765-43210', '09876543210', '919876543210']) {

@@ -29,6 +29,23 @@ export function Alert({ kind = 'error', children }: { kind?: 'error' | 'success'
   return <div className={`alert ${kind}`} role={kind === 'error' ? 'alert' : 'status'}>{children}</div>
 }
 
+export function Pager({ page, totalPages, onChange, previous = 'Previous', next = 'Next' }: {
+  page: number
+  totalPages: number
+  onChange: (page: number) => void
+  previous?: string
+  next?: string
+}) {
+  if (totalPages <= 1) return null
+  return (
+    <div className="pager">
+      <button type="button" className="secondary" disabled={page === 0} onClick={() => onChange(page - 1)}>{previous}</button>
+      <span>Page {page + 1} of {totalPages}</span>
+      <button type="button" className="secondary" disabled={page + 1 >= totalPages} onClick={() => onChange(page + 1)}>{next}</button>
+    </div>
+  )
+}
+
 /** Loading and error states of a query. */
 export function QueryState({ query }: { query: { isPending: boolean; error: unknown; refetch: () => unknown } }) {
   if (query.error) {
