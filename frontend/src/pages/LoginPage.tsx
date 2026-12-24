@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, useLocation } from 'react-router'
+import { Link, Navigate, useLocation } from 'react-router'
 import { errorMessage, login } from '../api/client'
 import { useSession } from '../api/session'
 import { Alert, Field } from '../components/ui'
@@ -39,6 +39,7 @@ export function LoginPage() {
           {(p) => <input {...p} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />}
         </Field>
         <button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        <p className="after"><Link to="/forgot-password" state={{ email }}>Forgot password?</Link></p>
       </form>
     </main>
   )

@@ -21,6 +21,19 @@ class UtilTest {
         assertThatThrownBy(() -> PhoneUtil.normalize(input)).isInstanceOf(BusinessException.class);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"020 2553 1234", "(020) 2553-1234", "2025531234", "+91 20 2553 1234"})
+    void landlinesAreOnlyContactNumbers(String input) {
+        assertThat(PhoneUtil.normalizeContact(input)).isEqualTo("+912025531234");
+        assertThatThrownBy(() -> PhoneUtil.normalize(input)).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void contactNumbersCanBeMobileButNeedAnAreaCode() {
+        assertThat(PhoneUtil.normalizeContact("98765 43210")).isEqualTo("+919876543210");
+        assertThatThrownBy(() -> PhoneUtil.normalizeContact("2553 1234")).hasMessageContaining("area code");
+    }
+
     @Test
     void foreignNumbersAndMasking() {
         assertThat(PhoneUtil.normalize("+44 7700 900123")).isEqualTo("+447700900123");

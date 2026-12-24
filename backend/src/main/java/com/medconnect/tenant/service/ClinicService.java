@@ -113,7 +113,7 @@ public class ClinicService {
         clinic.setName(d.name().trim());
         clinic.setType(d.type());
         clinic.setRegistrationNo(d.registrationNo());
-        clinic.setPhone(StringUtils.hasText(d.phone()) ? PhoneUtil.normalize(d.phone()) : null);
+        clinic.setPhone(StringUtils.hasText(d.phone()) ? PhoneUtil.normalizeContact(d.phone()) : null);
         clinic.setEmail(d.email());
         clinic.setAddressLine(d.addressLine());
         clinic.setCity(d.city());

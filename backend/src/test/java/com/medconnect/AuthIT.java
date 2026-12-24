@@ -67,6 +67,8 @@ class AuthIT extends IntegrationTestBase {
     @Test
     void passwordResetByEmailCode() {
         TestClinic clinic = newClinic();
+        for (int i = 0; i < 5; i++) login(clinic.doctorEmail(), "forgotten");
+        assertThat(login(clinic.doctorEmail(), PASSWORD).errorCode()).isEqualTo("TOO_MANY_REQUESTS");
         String forgot = "/api/v1/auth/forgot-password";
         assertThat(post(forgot, null, Map.of("email", "nobody@test.local")).status()).isEqualTo(200);
         assertThat(post(forgot, null, Map.of("email", clinic.doctorEmail())).status()).isEqualTo(200);
@@ -86,7 +88,7 @@ class AuthIT extends IntegrationTestBase {
                 .status()).isEqualTo(400);
         assertThat(post(reset, null, Map.of("email", clinic.doctorEmail(), "otp", otp, "newPassword", "Another-Pass-1"))
                 .status()).isEqualTo(200);
-        assertThat(login(clinic.doctorEmail(), PASSWORD).status()).isEqualTo(401);
+        assertThat(login(clinic.doctorEmail(), PASSWORD).status()).as("no longer blocked").isEqualTo(401);
         assertThat(login(clinic.doctorEmail(), "Another-Pass-1").status()).isEqualTo(200);
         assertThat(post(reset, null, Map.of("email", clinic.doctorEmail(), "otp", otp, "newPassword", "Another-Pass-2"))
                 .status()).as("a code works once").isEqualTo(400);

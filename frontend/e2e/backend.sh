@@ -7,4 +7,4 @@ trap 'docker compose down' EXIT
 docker compose up -d --wait
 java -jar "$jar" --spring.profiles.active=dev --server.port=18080 --management.server.port=18081 \
   --spring.datasource.url=jdbc:postgresql://localhost:15433/medconnect \
-  --spring.data.redis.port=16380 --spring.rabbitmq.port=15673 --app.storage.endpoint=http://localhost:19000
+  --spring.data.redis.port=16380 --spring.mail.port=11025 --spring.rabbitmq.port=15673 --app.storage.endpoint=http://localhost:19000

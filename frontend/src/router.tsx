@@ -3,6 +3,7 @@ import { AppLayout, Home, Only } from './components/AppLayout'
 import { AccountPage } from './pages/AccountPage'
 import { ClinicPage } from './pages/ClinicPage'
 import { ClinicsPage } from './pages/ClinicsPage'
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { LoginPage } from './pages/LoginPage'
 import { MessagesPage } from './pages/MessagesPage'
 import { NewPatientPage } from './pages/NewPatientPage'
@@ -16,6 +17,7 @@ import { VisitPage } from './pages/VisitPage'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  { path: '/forgot-password', element: <ForgotPasswordPage /> },
   {
     element: <AppLayout />,
     children: [

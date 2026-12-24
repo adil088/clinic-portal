@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ClinicDetails, DoctorDetails } from '../api/types'
 import { suggestPassword, texts } from '../lib/forms'
 import { Field, PrintableInput } from './ui'
@@ -19,6 +19,25 @@ export function FirstPassword() {
   )
 }
 
+/** The person's own new password, as the form field "new". */
+export function NewPasswordFields() {
+  const [value, setValue] = useState('')
+  const [repeat, setRepeat] = useState('')
+  const repeatRef = useRef<HTMLInputElement>(null)
+  const problem = value === repeat ? '' : 'The two new passwords differ'
+  useEffect(() => repeatRef.current?.setCustomValidity(problem), [problem])
+  return (
+    <>
+      <Field label="New password" hint="At least 10 characters">
+        {(p) => <input {...p} {...PASSWORD_RULE} name="new" type="password" autoComplete="new-password" value={value} onChange={(e) => setValue(e.target.value)} />}
+      </Field>
+      <Field label="Repeat new password" error={repeat.length >= value.length && problem ? problem : undefined}>
+        {(p) => <input {...p} ref={repeatRef} type="password" required autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} />}
+      </Field>
+    </>
+  )
+}
+
 export function ClinicFields({ clinic }: { clinic?: ClinicDetails }) {
   return (
     <div className="grid">
@@ -31,7 +50,7 @@ export function ClinicFields({ clinic }: { clinic?: ClinicDetails }) {
           </select>
         )}
       </Field>
-      <Field label="Clinic phone" hint="A mobile number; landlines are not accepted yet">{(p) => <input {...p} name="phone" type="tel" maxLength={20} defaultValue={clinic?.phone ?? ''} />}</Field>
+      <Field label="Clinic phone" hint="Mobile, or landline with its area code">{(p) => <input {...p} name="phone" type="tel" maxLength={20} defaultValue={clinic?.phone ?? ''} />}</Field>
       <Field label="Clinic email">{(p) => <input {...p} name="email" type="email" maxLength={150} defaultValue={clinic?.email ?? ''} />}</Field>
       <Field label="Registration number">{(p) => <PrintableInput {...p} name="registrationNo" maxLength={100} defaultValue={clinic?.registrationNo ?? ''} />}</Field>
       <Field label="Address">{(p) => <PrintableInput {...p} name="addressLine" maxLength={300} defaultValue={clinic?.addressLine ?? ''} />}</Field>

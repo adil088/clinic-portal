@@ -14,6 +14,9 @@ services:
     environment: { RABBITMQ_DEFAULT_USER: medconnect, RABBITMQ_DEFAULT_PASS: medconnect }
     ports: ["127.0.0.1:15673:5672"]
     healthcheck: { test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"], interval: 2s, retries: 60 }
+  mail:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:11025:1025", "127.0.0.1:18025:8025"]
   s3:
     image: rustfs/rustfs:1.1.0
     environment: { RUSTFS_ACCESS_KEY: medconnect, RUSTFS_SECRET_KEY: medconnect-secret, RUSTFS_REGION: ap-south-1 }

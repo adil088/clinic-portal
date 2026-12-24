@@ -39,6 +39,7 @@ button:disabled { opacity: .55; cursor: default; }
 .login { max-width: 24rem; padding-top: 12vh; }
 .login h1 { margin-bottom: 1rem; }
 .login button { width: 100%; }
+.login .after { margin: 1rem 0 0; text-align: center; }
 
 .field { margin-bottom: .9rem; min-width: 0; }
 .field label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: .25rem; }
