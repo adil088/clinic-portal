@@ -4,9 +4,11 @@ import { api, errorMessage } from '../api/client'
 import { useSession } from '../api/session'
 import type { Page, Role, StaffMember } from '../api/types'
 import { DoctorFields, FirstPassword, readDoctor } from '../components/adminFields'
-import { Alert, ConfirmAction, Field, Pager, PrintableInput, QueryState } from '../components/ui'
+import { CheckedField } from '../components/CheckedField'
+import { Alert, ConfirmAction, Field, Pager, QueryState } from '../components/ui'
 import { formatDateTime } from '../lib/format'
 import { texts } from '../lib/forms'
+import { rules } from '../lib/rules'
 
 const ROLES: Record<Exclude<Role, 'SUPER_ADMIN'>, string> = { DOCTOR: 'Doctor', RECEPTIONIST: 'Receptionist', CLINIC_ADMIN: 'Clinic admin' }
 
@@ -99,9 +101,9 @@ function AddPerson({ onClose }: { onClose: (person: StaffMember | null) => void 
         )}
       </Field>
       <div className="grid">
-        <Field label="Full name">{(p) => <PrintableInput {...p} name="fullName" required maxLength={150} autoComplete="off" />}</Field>
-        <Field label="Email" hint="Used to sign in">{(p) => <input {...p} name="email" type="email" required maxLength={150} autoComplete="off" />}</Field>
-        <Field label="Phone" hint={role === 'DOCTOR' ? 'The monthly report is sent here on WhatsApp' : undefined}>{(p) => <input {...p} name="phone" type="tel" maxLength={20} autoComplete="off" />}</Field>
+        <CheckedField label="Full name" rule={rules.personName} name="fullName" required autoComplete="off" />
+        <CheckedField label="Email" hint="Used to sign in" rule={rules.email} name="email" type="email" required autoComplete="off" />
+        <CheckedField label="Phone" hint={role === 'DOCTOR' ? 'Mobile; the monthly report is sent here on WhatsApp' : undefined} rule={rules.mobile} prefix="+91" name="phone" type="tel" autoComplete="off" />
       </div>
       {role === 'DOCTOR' && <DoctorFields />}
       <FirstPassword />

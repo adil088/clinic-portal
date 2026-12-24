@@ -3,7 +3,9 @@ import { Link, Navigate, useLocation } from 'react-router'
 import { errorMessage, login } from '../api/client'
 import { useSession } from '../api/session'
 import type { TwoStepChallenge } from '../api/types'
+import { CheckedField } from '../components/CheckedField'
 import { Alert, Field } from '../components/ui'
+import { rules } from '../lib/rules'
 import { TwoStep } from './TwoStep'
 
 export function LoginPage() {
@@ -43,11 +45,9 @@ export function LoginPage() {
         <h1>Clinic Portal</h1>
         {session.status === 'signedOut' && session.notice && !error && <Alert kind="success">{session.notice}</Alert>}
         {error && <Alert>{error}</Alert>}
-        <Field label="Email">
-          {(p) => <input {...p} type="email" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />}
-        </Field>
+        <CheckedField label="Email" rule={rules.email} type="email" autoComplete="username" required autoFocus value={email} onChange={setEmail} />
         <Field label="Password">
-          {(p) => <input {...p} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />}
+          {(p) => <input {...p} type="password" autoComplete="current-password" required maxLength={200} value={password} onChange={(e) => setPassword(e.target.value)} />}
         </Field>
         <button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         <p className="after"><Link to="/forgot-password" state={{ email }}>Forgot password?</Link></p>

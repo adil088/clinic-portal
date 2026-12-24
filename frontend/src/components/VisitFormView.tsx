@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useBlocker } from 'react-router'
 import { api, errorMessage } from '../api/client'
 import type { Disease, Medicine, Timing, VisitDetails, VisitType } from '../api/types'
-import { formatDay, timingLabel, today, visitTypeLabel } from '../lib/format'
+import { formatDay, isPrintable, NOT_PRINTABLE, timingLabel, today, visitTypeLabel } from '../lib/format'
+import { latestFollowUp, rules, type Rule } from '../lib/rules'
 import { emptyItem, FREQUENCIES, toRequest, validateVisit, type Choice, type ItemForm, type VisitForm } from '../lib/visitForm'
+import { CheckedField } from './CheckedField'
 import { Combobox } from './Combobox'
 import { Alert, Field } from './ui'
 
@@ -39,7 +41,7 @@ export function VisitFormView({ initial, submitLabel, onSave }: {
   const complete = diagnosis.text.trim()
     ? { ...form, diagnoses: [...form.diagnoses, { id: diagnosis.id, text: diagnosis.text.trim() }] } : form
   // shown from the first attempt to save, and gone as soon as a field is corrected
-  const errors = attempted ? validateVisit(complete, today(), initial.followUpDate) : {}
+  const errors = attempted ? validateVisit(complete, initial.followUpDate) : {}
 
   const dirty = form !== initial || diagnosis.text !== ''
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
@@ -68,7 +70,7 @@ export function VisitFormView({ initial, submitLabel, onSave }: {
     if (saving) return
     setAttempted(true)
     setFailure(null)
-    if (Object.keys(validateVisit(complete, today(), initial.followUpDate)).length) {
+    if (Object.keys(validateVisit(complete, initial.followUpDate)).length) {
       requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
       return
     }
@@ -83,16 +85,14 @@ export function VisitFormView({ initial, submitLabel, onSave }: {
     }
   }
 
-  const input = (key: 'bp' | 'pulse' | 'tempF' | 'weightKg' | 'spo2', label: string, placeholder?: string) => (
-    <Field label={label} error={errors[key]}>
-      {(p) => <input {...p} inputMode={key === 'bp' ? 'text' : 'decimal'} placeholder={placeholder} value={form[key]} onChange={(e) => set(key, e.target.value)} />}
-    </Field>
+  const vital = (key: 'bp' | 'pulse' | 'tempF' | 'weightKg' | 'spo2', label: string, placeholder?: string) => (
+    <CheckedField label={label} error={errors[key]} rule={key === 'bp' ? rules.bloodPressure : rules[key]} placeholder={placeholder}
+      value={form[key]} onChange={(value) => set(key, value)} />
   )
-  const area = (key: 'chiefComplaint' | 'symptoms' | 'advice' | 'clinicalNotes', label: string, rows: number, hint?: string) => (
-    <Field label={label} error={errors[key]} hint={hint}>
-      {(p) => <textarea {...p} rows={rows} maxLength={key === 'clinicalNotes' ? 20000 : 5000} value={form[key]} onChange={(e) => set(key, e.target.value)} />}
-    </Field>
+  const area = (key: 'chiefComplaint' | 'symptoms' | 'advice' | 'clinicalNotes', label: string, rows: number, rule: Rule, hint?: string) => (
+    <CheckedField label={label} error={errors[key]} hint={hint} rule={rule} rows={rows} value={form[key]} onChange={(value) => set(key, value)} />
   )
+  const unprintable = (text: string) => (isPrintable(text) ? undefined : NOT_PRINTABLE)
 
   return (
     <form ref={formRef} onSubmit={submit} noValidate>
@@ -104,14 +104,14 @@ export function VisitFormView({ initial, submitLabel, onSave }: {
             </select>
           )}
         </Field>
-        {area('chiefComplaint', 'Complaint', 2)}
-        {area('symptoms', 'Symptoms and findings', 2)}
+        {area('chiefComplaint', 'Complaint', 2, rules.printable(5000))}
+        {area('symptoms', 'Symptoms and findings', 2, rules.anyText(5000))}
         <div className="vitals">
-          {input('bp', 'BP (mmHg)', '120/80')}
-          {input('pulse', 'Pulse (/min)')}
-          {input('tempF', 'Temp (°F)')}
-          {input('weightKg', 'Weight (kg)')}
-          {input('spo2', 'SpO₂ (%)')}
+          {vital('bp', 'BP (mmHg)', '120/80')}
+          {vital('pulse', 'Pulse (/min)')}
+          {vital('tempF', 'Temp (°F)')}
+          {vital('weightKg', 'Weight (kg)')}
+          {vital('spo2', 'SpO₂ (%)')}
         </div>
       </section>
 
@@ -127,7 +127,7 @@ export function VisitFormView({ initial, submitLabel, onSave }: {
             ))}
           </ul>
         )}
-        <Field label="Add a diagnosis" error={errors.diagnoses} hint="Pick from the list, or type your own and press Enter">
+        <Field label="Add a diagnosis" error={unprintable(diagnosis.text) ?? errors.diagnoses} hint="Pick from the list, or type your own and press Enter">
           {(p) => <Combobox field={p} value={diagnosis} queryKey="diseases" search={searchDiseases} onChange={setDiagnosis} onCommit={addDiagnosis} placeholder="Name or ICD-10 code" />}
         </Field>
       </section>
@@ -139,15 +139,13 @@ export function VisitFormView({ initial, submitLabel, onSave }: {
           return (
             <fieldset key={item.key} className="medicine">
               <legend>Medicine {index + 1}</legend>
-              <Field label="Medicine" className="wide" error={error('medicine')}>
+              <Field label="Medicine" className="wide" error={unprintable(item.medicine.text) ?? error('medicine')}>
                 {(p) => <Combobox field={p} value={item.medicine} queryKey="medicines" search={searchMedicines} onChange={(medicine) => setItem(item.key, { medicine })} placeholder="Brand or generic name" />}
               </Field>
-              <Field label="Dose" error={error('dosage')}>
-                {(p) => <input {...p} maxLength={50} placeholder="1 tablet" value={item.dosage} onChange={(e) => setItem(item.key, { dosage: e.target.value })} />}
-              </Field>
-              <Field label="Frequency" error={error('frequency')}>
-                {(p) => <input {...p} list="frequencies" maxLength={20} placeholder="1-0-1" value={item.frequency} onChange={(e) => setItem(item.key, { frequency: e.target.value })} />}
-              </Field>
+              <CheckedField label="Dose" placeholder="1 tablet" error={error('dosage')} rule={rules.printable(50)}
+                value={item.dosage} onChange={(dosage) => setItem(item.key, { dosage })} />
+              <CheckedField label="Frequency" list="frequencies" placeholder="1-0-1" error={error('frequency')} rule={rules.frequency}
+                value={item.frequency} onChange={(frequency) => setItem(item.key, { frequency })} />
               <Field label="When">
                 {(p) => (
                   <select {...p} value={item.timing} onChange={(e) => setItem(item.key, { timing: e.target.value as Timing | '' })}>
@@ -156,15 +154,12 @@ export function VisitFormView({ initial, submitLabel, onSave }: {
                   </select>
                 )}
               </Field>
-              <Field label="Days" error={error('days')}>
-                {(p) => <input {...p} inputMode="numeric" value={item.days} onChange={(e) => setItem(item.key, { days: e.target.value })} />}
-              </Field>
-              <Field label="Quantity" error={error('quantity')}>
-                {(p) => <input {...p} inputMode="numeric" value={item.quantity} onChange={(e) => setItem(item.key, { quantity: e.target.value })} />}
-              </Field>
-              <Field label="Instructions" className="wide" error={error('instructions')}>
-                {(p) => <input {...p} maxLength={300} value={item.instructions} onChange={(e) => setItem(item.key, { instructions: e.target.value })} />}
-              </Field>
+              <CheckedField label="Days" error={error('days')} rule={rules.days}
+                value={item.days} onChange={(days) => setItem(item.key, { days })} />
+              <CheckedField label="Quantity" error={error('quantity')} rule={rules.quantity}
+                value={item.quantity} onChange={(quantity) => setItem(item.key, { quantity })} />
+              <CheckedField label="Instructions" className="wide" error={error('instructions')} rule={rules.printable(300)}
+                value={item.instructions} onChange={(instructions) => setItem(item.key, { instructions })} />
               <button type="button" className="link remove" aria-label={`Remove medicine ${index + 1}`} onClick={() => set('items', form.items.filter((i) => i.key !== item.key))}>Remove</button>
             </fieldset>
           )
@@ -174,11 +169,11 @@ export function VisitFormView({ initial, submitLabel, onSave }: {
       </section>
 
       <section className="card">
-        {area('advice', 'Advice for the patient', 2, 'Printed on the prescription')}
-        {area('clinicalNotes', 'Private notes', 3, 'Only for doctors of this clinic; never printed or sent')}
-        <Field label="Follow-up date" error={errors.followUpDate} hint={form.followUpDate ? formatDay(form.followUpDate) : 'Leave empty to use the end of the medicine course'}>
-          {(p) => <input {...p} type="date" className="narrow" min={today()} value={form.followUpDate} onChange={(e) => set('followUpDate', e.target.value)} />}
-        </Field>
+        {area('advice', 'Advice for the patient', 2, rules.printable(5000), 'Printed on the prescription')}
+        {area('clinicalNotes', 'Private notes', 3, rules.anyText(20_000), 'Only for doctors of this clinic; never printed or sent')}
+        <CheckedField label="Follow-up date" error={errors.followUpDate} rule={rules.followUp(initial.followUpDate)}
+          hint={form.followUpDate ? formatDay(form.followUpDate) : 'Leave empty to use the end of the medicine course'}
+          type="date" inputClass="narrow" min={today()} max={latestFollowUp()} value={form.followUpDate} onChange={(value) => set('followUpDate', value)} />
       </section>
 
       {failure && <Alert>{failure}</Alert>}

@@ -1,6 +1,5 @@
-import { useId, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react'
+import { useId, useState, type ReactElement, type ReactNode } from 'react'
 import { errorMessage } from '../api/client'
-import { isPrintable, NOT_PRINTABLE } from '../lib/format'
 
 export interface FieldProps {
   id: string
@@ -24,11 +23,6 @@ export function Field({ label, error, hint, className, children }: {
       {note && <div id={`${id}-note`} className={error ? 'field-error' : 'hint'}>{note}</div>}
     </div>
   )
-}
-
-/** For text that ends up on a PDF; the browser refuses to submit the form while it has other scripts. */
-export function PrintableInput(props: ComponentProps<'input'>) {
-  return <input {...props} onInput={(e) => e.currentTarget.setCustomValidity(isPrintable(e.currentTarget.value) ? '' : NOT_PRINTABLE)} />
 }
 
 /** A button that asks once more, in place, before doing something with consequences. */

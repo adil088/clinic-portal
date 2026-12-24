@@ -42,7 +42,7 @@ export function PatientSearchPage() {
       </div>
       {notice && <Alert kind="success">{notice}</Alert>}
       <Field label="Search by name or phone" hint={numeric && !phone ? 'Enter the full 10-digit mobile number' : undefined}>
-        {(p) => <input {...p} type="search" autoFocus autoComplete="off" placeholder="Ravi or 98765 43210" value={text} onChange={(e) => setText(e.target.value)} />}
+        {(p) => <input {...p} type="search" maxLength={150} autoFocus autoComplete="off" placeholder="Ravi or 98765 43210" value={text} onChange={(e) => setText(e.target.value)} />}
       </Field>
       {enabled && <QueryState query={query} />}
       {enabled && query.data && (query.data.items.length === 0

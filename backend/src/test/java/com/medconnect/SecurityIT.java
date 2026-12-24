@@ -119,11 +119,11 @@ class SecurityIT extends IntegrationTestBase {
     void validRequestsOfTheWrongRoleAreRefused() {
         TestClinic c = newClinic();
         String any = "/" + java.util.UUID.randomUUID();
-        var user = Map.of("fullName", "X", "email", "x-" + c.id() + "@test.local", "password", PASSWORD, "role", "RECEPTIONIST");
+        var user = Map.of("fullName", "Xaver", "email", "x-" + c.id() + "@test.local", "password", PASSWORD, "role", "RECEPTIONIST");
         var clinic = Map.of("name", "X", "type", "CLINIC");
-        var patient = Map.of("phone", newPhone(), "fullName", "X");
+        var patient = Map.of("phone", newPhone(), "fullName", "Xaver");
         var details = Map.of("registrationNo", "1");
-        var visit = visit(patient(newPhone(), "X", true), List.of(medicine("Dolo", 3)));
+        var visit = visit(patient(newPhone(), "Xaver", true), List.of(medicine("Dolo", 3)));
         for (String token : List.of(c.admin(), c.doctor(), c.reception())) {
             assertThat(post("/api/v1/admin/clinics", token, Map.of("clinic", clinic, "admin", user)).status()).isEqualTo(403);
             assertThat(patch("/api/v1/admin/clinics" + any + "/status", token, Map.of("status", "SUSPENDED")).status()).isEqualTo(403);
@@ -146,5 +146,54 @@ class SecurityIT extends IntegrationTestBase {
             assertThat(post("/api/v1/patients" + any + "/consents", token,
                     Map.of("channel", "WHATSAPP", "granted", true)).status()).isEqualTo(403);
         }
+    }
+
+    @Test
+    void everyFieldRefusesWhatDoesNotBelongThere() {
+        TestClinic clinic = newClinic();
+        var patient = new java.util.HashMap<String, Object>(patient(newPhone(), "Ravi Kumar", false));
+        record Bad(String field, Object value) {}
+        for (Bad bad : List.of(new Bad("phone", "98765432101"), new Bad("phone", "5876543210"), new Bad("phone", "+447700900123"),
+                new Bad("fullName", "Ravi 2"), new Bad("fullName", "रवि"), new Bad("fullName", "R"), new Bad("dateOfBirth", "1850-01-01"),
+                new Bad("dateOfBirth", "2999-01-01"), new Bad("bloodGroup", "C+"))) {
+            refused("/api/v1/patients", clinic.reception(), patient, bad.field(), bad.value());
+        }
+        var details = new java.util.HashMap<String, Object>(Map.of("name", "City Clinic", "type", "CLINIC"));
+        for (Bad bad : List.of(new Bad("pincode", "22900"), new Bad("pincode", "2290011"), new Bad("pincode", "012345"),
+                new Bad("phone", "25531234"), new Bad("phone", "020255312345"), new Bad("city", "Pune 4"), new Bad("state", "महाराष्ट्र"),
+                new Bad("email", "clinic@local"), new Bad("registrationNo", "none"), new Bad("name", "सिटी"), new Bad("addressLine", "पुणे"))) {
+            assertThat(put("/api/v1/clinic", clinic.admin(), with(details, bad.field(), bad.value())).errorCode())
+                    .as("%s", bad).isEqualTo("VALIDATION_FAILED");
+        }
+        details.putAll(Map.of("pincode", "411001", "phone", "(020) 2553-1234", "city", "Pune", "state", "Maharashtra",
+                "email", "city@clinic.in", "registrationNo", "MH/2020-1", "addressLine", "12, M.G. Road"));
+        assertThat(put("/api/v1/clinic", clinic.admin(), details).status()).isEqualTo(200);
+
+        var doctor = new java.util.HashMap<String, Object>(Map.of("registrationNo", "MH-1"));
+        for (Bad bad : List.of(new Bad("registrationNo", "MH#1"), new Bad("consultationFee", -1), new Bad("consultationFee", 100001),
+                new Bad("consultationFee", 10.555), new Bad("qualification", "एमबीबीएस"))) {
+            assertThat(put("/api/v1/doctors/me", clinic.doctor(), with(doctor, bad.field(), bad.value())).errorCode())
+                    .as("%s", bad).isEqualTo("VALIDATION_FAILED");
+        }
+
+        var visit = new java.util.HashMap<String, Object>(Map.of("patient", patient, "visitType", "NEW", "chiefComplaint", "Fever"));
+        for (Object vitals : List.of(Map.of("bp", "80/120"), Map.of("bp", "120"), Map.of("pulse", 500), Map.of("tempF", 37),
+                Map.of("weightKg", 0), Map.of("spo2", 101))) {
+            refused("/api/v1/visits", clinic.doctor(), visit, "vitals", vitals);
+        }
+        refused("/api/v1/visits", clinic.doctor(), visit, "chiefComplaint", "बुखार");
+        assertThat(post("/api/v1/visits", clinic.doctor(), with(visit, "followUpDate", "2062-01-01")).status()).isEqualTo(400);
+        visit.put("vitals", Map.of("bp", "120/80", "pulse", 72, "tempF", 98.6, "weightKg", 3.125, "spo2", 98));
+        assertThat(post("/api/v1/visits", clinic.doctor(), visit).status()).isEqualTo(201);
+    }
+
+    private void refused(String path, String token, Map<String, Object> valid, String field, Object value) {
+        assertThat(post(path, token, with(valid, field, value)).errorCode()).as("%s = %s", field, value).isEqualTo("VALIDATION_FAILED");
+    }
+
+    private static Map<String, Object> with(Map<String, Object> valid, String field, Object value) {
+        var copy = new java.util.HashMap<>(valid);
+        copy.put(field, value);
+        return copy;
     }
 }

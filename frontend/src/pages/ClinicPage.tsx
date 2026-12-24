@@ -2,8 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage } from '../api/client'
 import type { Clinic, ClinicSettings } from '../api/types'
 import { ClinicFields, readClinic } from '../components/adminFields'
+import { CheckedField } from '../components/CheckedField'
 import { Alert, Field, QueryState } from '../components/ui'
 import { formatHour } from '../lib/format'
+import { rules } from '../lib/rules'
 
 export function ClinicPage() {
   const clinic = useQuery({ queryKey: ['clinic'], queryFn: () => api.get<Clinic>('/clinic') })
@@ -67,9 +69,7 @@ function Settings({ settings: s }: { settings: ClinicSettings }) {
         <span>Print the diagnosis on prescriptions <span className="muted">(anyone holding the phone or the paper can read it)</span></span>
       </label>
       <div className="grid">
-        <Field label="Remind this many days before">
-          {(p) => <input {...p} name="reminderDaysBefore" type="number" required min={0} max={30} defaultValue={s.reminderDaysBefore} />}
-        </Field>
+        <CheckedField label="Remind this many days before" rule={rules.number(0, 30)} name="reminderDaysBefore" required defaultValue={s.reminderDaysBefore} />
         <Field label="Send reminders at">{(p) => <select {...p} name="reminderSendHour" defaultValue={s.reminderSendHour}>{HOURS}</select>}</Field>
         <Field label="No reminders from" hint="Same hour in both: no quiet time">{(p) => <select {...p} name="quietHoursStart" defaultValue={s.quietHoursStart}>{HOURS}</select>}</Field>
         <Field label="No reminders until">{(p) => <select {...p} name="quietHoursEnd" defaultValue={s.quietHoursEnd}>{HOURS}</select>}</Field>

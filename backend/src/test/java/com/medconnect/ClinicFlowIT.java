@@ -284,13 +284,13 @@ class ClinicFlowIT extends IntegrationTestBase {
     void remindersAreListedInBothDirections() {
         TestClinic clinic = newClinic();
         for (int days : new int[]{20, 30}) {
-            post("/api/v1/visits", clinic.doctor(), visit(patient(newPhone(), "Course " + days, true),
+            post("/api/v1/visits", clinic.doctor(), visit(patient(newPhone(), "Course " + (days == 20 ? "Short" : "Long"), true),
                     List.of(medicine("Metformin", days)))).data();
         }
         String path = "/api/v1/reminders?status=PENDING&newestFirst=";
         eventually(() -> assertThat(get(path + false, clinic.doctor()).data().path("totalElements").asInt()).isEqualTo(2));
-        assertThat(get(path + false, clinic.doctor()).data().at("/items/0/patientName").asText()).isEqualTo("Course 20");
-        assertThat(get(path + true, clinic.doctor()).data().at("/items/0/patientName").asText()).isEqualTo("Course 30");
+        assertThat(get(path + false, clinic.doctor()).data().at("/items/0/patientName").asText()).isEqualTo("Course Short");
+        assertThat(get(path + true, clinic.doctor()).data().at("/items/0/patientName").asText()).isEqualTo("Course Long");
     }
 
     @Test
@@ -456,7 +456,7 @@ class ClinicFlowIT extends IntegrationTestBase {
 
         TestClinic stranger = newClinic();
         assertThat(get(path + "/summary", stranger.reception()).status()).isEqualTo(404);
-        assertThat(put(path, stranger.reception(), Map.of("phone", corrected, "fullName", "X")).status()).isEqualTo(404);
+        assertThat(put(path, stranger.reception(), Map.of("phone", corrected, "fullName", "Xaver")).status()).isEqualTo(404);
         assertThat(get(path + "/summary", clinic.admin()).status()).isEqualTo(403);
     }
 

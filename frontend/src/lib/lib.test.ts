@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { age, formatHour, indianMobile, isPrintable, recentMonths, today, toLocalInput } from './format'
 import { suggestPassword, texts } from './forms'
 import { emptyItem, emptyVisit, toRequest, validateVisit, type VisitForm } from './visitForm'
@@ -63,11 +63,14 @@ describe('admin forms', () => {
 })
 
 describe('visit form', () => {
+  beforeAll(() => { vi.useFakeTimers({ now: new Date(`${DAY}T10:00`) }) })
+  afterAll(() => { vi.useRealTimers() })
+
   test('blank medicine rows are ignored, half-filled ones are errors', () => {
-    expect(validateVisit(visit({}), DAY)).toEqual({})
+    expect(validateVisit(visit({}))).toEqual({})
     expect(toRequest(visit({})).prescription).toBeNull()
     const half = { ...emptyItem(), dosage: '1 tablet' }
-    expect(Object.keys(validateVisit(visit({ items: [half] }), DAY))).toEqual([
+    expect(Object.keys(validateVisit(visit({ items: [half] })))).toEqual([
       `item-${half.key}-medicine`,
       `item-${half.key}-frequency`,
       `item-${half.key}-days`,
@@ -75,18 +78,18 @@ describe('visit form', () => {
   })
 
   test('an empty visit cannot be saved', () => {
-    expect(validateVisit(visit({ chiefComplaint: ' ' }), DAY)).toHaveProperty('chiefComplaint')
+    expect(validateVisit(visit({ chiefComplaint: ' ' }))).toHaveProperty('chiefComplaint')
   })
 
   test('limits and formats', () => {
-    const errors = validateVisit(visit({ bp: '120', tempF: '38', pulse: '7.5', followUpDate: '2026-12-23' }), DAY)
+    const errors = validateVisit(visit({ bp: '120', tempF: '38', pulse: '7.5', followUpDate: '2026-12-23' }))
     expect(Object.keys(errors).sort()).toEqual(['bp', 'followUpDate', 'pulse', 'tempF'])
-    expect(validateVisit(visit({ followUpDate: '2026-12-23' }), DAY, '2026-12-23')).toEqual({})
+    expect(validateVisit(visit({ followUpDate: '2026-12-23' }), '2026-12-23')).toEqual({})
     for (const days of ['', '0', '2.5', '366', 'x']) {
-      expect(Object.keys(validateVisit(visit({ items: [item({ days })] }), DAY))).toHaveLength(1)
+      expect(Object.keys(validateVisit(visit({ items: [item({ days })] })))).toHaveLength(1)
     }
     for (const frequency of ['sos', '½-0-½', '1-1-1-1']) {
-      expect(validateVisit(visit({ items: [item({ frequency })] }), DAY)).toEqual({})
+      expect(validateVisit(visit({ items: [item({ frequency })] }))).toEqual({})
     }
   })
 

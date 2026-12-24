@@ -144,6 +144,9 @@ public class ReminderService {
             if (req.scheduledAt() == null || !req.scheduledAt().isAfter(clock.instant())) {
                 throw BusinessException.badRequest("Give a new time in the future");
             }
+            if (req.scheduledAt().isAfter(clock.instant().plus(Duration.ofDays(730)))) {
+                throw BusinessException.badRequest("The new time must be within two years");
+            }
             r.setStatus(ReminderStatus.PENDING);
             r.setCancelReason(null);
             r.setSentAt(null);

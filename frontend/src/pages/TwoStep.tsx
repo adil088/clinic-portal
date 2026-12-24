@@ -4,7 +4,9 @@ import { ApiError, errorMessage, verifyTwoStep } from '../api/client'
 import { signedIn } from '../api/session'
 import type { TwoStepChallenge, TwoStepResult } from '../api/types'
 import { QrCode } from '../components/QrCode'
-import { Alert, Field } from '../components/ui'
+import { CheckedField } from '../components/CheckedField'
+import { Alert } from '../components/ui'
+import { rules } from '../lib/rules'
 
 /** Second step of an admin's sign-in; the first time it also sets up the authenticator app. */
 export function TwoStep({ challenge: { challenge, setup }, onBack }: { challenge: TwoStepChallenge; onBack: (error?: string) => void }) {
@@ -37,9 +39,8 @@ export function TwoStep({ challenge: { challenge, setup }, onBack }: { challenge
           </ol>
         </>
       ) : <p>Open your authenticator app and enter the 6 digits for Clinic Portal.</p>}
-      <Field label="Code" hint={setup ? undefined : 'Lost your phone? Enter one of your recovery codes instead.'}>
-        {(p) => <input {...p} name="code" inputMode={setup ? 'numeric' : undefined} autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} required autoFocus={!setup} maxLength={40} />}
-      </Field>
+      <CheckedField label="Code" hint={setup ? undefined : 'Lost your phone? Enter one of your recovery codes instead.'}
+        rule={setup ? rules.digits(6) : rules.signInCode} name="code" autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} required autoFocus={!setup} />
       {verify.error && <Alert>{errorMessage(verify.error)}</Alert>}
       <button type="submit" disabled={verify.isPending}>{verify.isPending ? 'Checking…' : 'Continue'}</button>
       <p className="after"><button type="button" className="link" onClick={() => onBack()}>Back to sign in</button></p>

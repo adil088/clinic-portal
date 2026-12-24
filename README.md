@@ -211,6 +211,7 @@ cancelled.
 | A prescription was not sent | The patient has not agreed, or WhatsApp is off in the clinic settings. The clinic admin sees the reason under **Messages** |
 | The medicine or disease is not in the list | Type it yourself; the list is a small starter list |
 | **Edit visit** is missing | More than 24 hours have passed, or another doctor recorded the visit |
+| A key does nothing and red text appears | That character does not belong in the field, or the field is full. The red text says what is allowed |
 | "Cannot reach the server" | Check the internet. On your own computer: is terminal 1 still running? |
 
 ## For developers
