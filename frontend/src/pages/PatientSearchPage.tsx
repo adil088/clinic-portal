@@ -10,7 +10,7 @@ import { formatDate, indianMobile, personLine } from '../lib/format'
 export function PatientSearchPage() {
   const session = useSession()
   const isDoctor = session.status === 'signedIn' && session.user.role === 'DOCTOR'
-  const registered = (useLocation().state as { registered?: PatientSummary } | null)?.registered
+  const notice = (useLocation().state as { notice?: string } | null)?.notice
   const [text, setText] = useState('')
   const [term, setTerm] = useState('')
   const [page, setPage] = useState(0)
@@ -40,7 +40,7 @@ export function PatientSearchPage() {
         <h1>Patients</h1>
         <Link className="button" to="/patients/new" state={{ query: term }}>Register patient</Link>
       </div>
-      {registered && <Alert kind="success">{registered.fullName} is registered as {registered.mrn}.</Alert>}
+      {notice && <Alert kind="success">{notice}</Alert>}
       <Field label="Search by name or phone" hint={numeric && !phone ? 'Enter the full 10-digit mobile number' : undefined}>
         {(p) => <input {...p} type="search" autoFocus autoComplete="off" placeholder="Ravi or 98765 43210" value={text} onChange={(e) => setText(e.target.value)} />}
       </Field>
@@ -56,7 +56,14 @@ export function PatientSearchPage() {
                   <span className="muted">{patient.phone} · {patient.mrn}{patient.lastVisitAt && ` · Last visit ${formatDate(patient.lastVisitAt)}`}</span>
                 </>
               )
-              return <li key={patient.id}>{isDoctor ? <Link to={`/patients/${patient.id}`}>{content}</Link> : <div>{content}</div>}</li>
+              return isDoctor
+                ? <li key={patient.id}><Link to={`/patients/${patient.id}`}>{content}</Link></li>
+                : (
+                  <li key={patient.id} className="entry">
+                    <div>{content}</div>
+                    <Link to={`/patients/${patient.id}/correct`} aria-label={`Correct details of ${patient.fullName}`}>Correct details</Link>
+                  </li>
+                )
             })}
           </ul>
         ))}

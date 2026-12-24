@@ -3,6 +3,7 @@ import { AppLayout, Home, Only } from './components/AppLayout'
 import { AccountPage } from './pages/AccountPage'
 import { ClinicPage } from './pages/ClinicPage'
 import { ClinicsPage } from './pages/ClinicsPage'
+import { CorrectPatientPage } from './pages/CorrectPatientPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { LoginPage } from './pages/LoginPage'
 import { MessagesPage } from './pages/MessagesPage'
@@ -37,6 +38,7 @@ export const router = createBrowserRouter([
         element: <Only roles={['DOCTOR', 'RECEPTIONIST']} />,
         children: [
           { path: '/patients/new', element: <NewPatientPage /> },
+          { path: '/patients/:patientId/correct', element: <CorrectPatientPage /> },
           { path: '/reminders', element: <RemindersPage /> },
         ],
       },

@@ -10,7 +10,7 @@ import lombok.Setter;
 
 import java.time.LocalDate;
 
-/** The person, shared by all clinics. Everything clinical is on clinic-scoped tables. */
+/** The person, as one clinic knows them: another clinic has its own record of the same person. */
 @Entity
 @Table(name = "patient")
 @Getter

@@ -5,12 +5,17 @@ import com.medconnect.common.pdf.PdfRenderer;
 import com.medconnect.common.storage.StorageService;
 import com.medconnect.common.tenant.TenantContext;
 import com.medconnect.common.util.DateUtil;
+import com.medconnect.patient.service.PatientCorrected;
 import com.medconnect.prescription.entity.Prescription;
 import com.medconnect.prescription.repository.PrescriptionRepository;
 import com.medconnect.tenant.entity.Clinic;
 import com.medconnect.tenant.service.ClinicService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
@@ -33,26 +38,53 @@ public class PrescriptionPdfService {
     private final StorageService storage;
     private final TransactionTemplate tx;
 
-    /** Returns the object key, creating the PDF on first use. No transaction is open while rendering or uploading. */
-    public String ensurePdf(UUID prescriptionId) {
-        Map<String, Object> model = new HashMap<>();
-        String existing = tx.execute(s -> {
-            Prescription rx = get(prescriptionId);
-            if (rx.getPdfKey() == null) fill(model, rx);
-            return rx.getPdfKey();
-        });
-        if (existing != null) return existing;
+    private record Draft(Map<String, Object> model, int version) {}
 
+    /**
+     * Returns the object key, creating the PDF on first use. No transaction is open while rendering or uploading,
+     * so two callers may create the same file. If the prescription changed meanwhile, the upload may have replaced
+     * a newer file, so it is made again.
+     */
+    public String ensurePdf(UUID prescriptionId) {
+        String key = "clinics/%s/prescriptions/%s.pdf".formatted(TenantContext.requireClinicId(), prescriptionId);
+        for (boolean outdated = false; ; outdated = true) {
+            boolean force = outdated;
+            Draft draft = tx.execute(s -> {
+                Prescription rx = get(prescriptionId);
+                return rx.getPdfKey() != null && !force ? null : draft(rx);
+            });
+            if (draft == null) return key;
+            storage.put(key, renderer.render("prescription", withSignature(draft.model())), "application/pdf");
+            Integer stored = tx.execute(s -> prescriptions.storePdfKey(prescriptionId, draft.version(), key));
+            if (stored == 1) return key;
+        }
+    }
+
+    private Map<String, Object> withSignature(Map<String, Object> model) {
         String signatureKey = (String) model.get("signatureKey");
         if (signatureKey != null) {
             String type = signatureKey.substring(signatureKey.lastIndexOf('.') + 1);
             model.put("signature", "data:image/" + type + ";base64,"
                     + Base64.getEncoder().encodeToString(storage.get(signatureKey)));
         }
-        String key = "clinics/%s/prescriptions/%s.pdf".formatted(TenantContext.requireClinicId(), prescriptionId);
-        storage.put(key, renderer.render("prescription", model), "application/pdf");
-        tx.executeWithoutResult(s -> get(prescriptionId).setPdfKey(key));
-        return key;
+        return model;
+    }
+
+    /** The course is still running, so the paper may be needed again. Finished prescriptions stay as they were issued. */
+    @EventListener
+    @Transactional
+    public void forgetPdfs(PatientCorrected event) {
+        prescriptions.forgetPdfsOfActive(event.patientId(), event.clinicId());
+    }
+
+    /** Right away, because a failed message that is sent again takes the stored file. */
+    @Async
+    @TransactionalEventListener
+    public void renewPdfs(PatientCorrected event) {
+        TenantContext.run(event.clinicId(), () -> {
+            List<UUID> ids = tx.execute(s -> prescriptions.findActiveIds(event.patientId(), event.clinicId()));
+            ids.forEach(this::ensurePdf);
+        });
     }
 
     private Prescription get(UUID id) {
@@ -60,7 +92,8 @@ public class PrescriptionPdfService {
                 .orElseThrow(() -> BusinessException.notFound("Prescription"));
     }
 
-    private void fill(Map<String, Object> model, Prescription rx) {
+    private Draft draft(Prescription rx) {
+        Map<String, Object> model = new HashMap<>();
         Clinic clinic = clinicService.get(rx.getClinicId());
         var visit = rx.getVisit();
         var patient = rx.getPatient();
@@ -92,6 +125,7 @@ public class PrescriptionPdfService {
                 i.getFrequency(), i.getTiming() == null ? null : i.getTiming().label, i.getDurationDays(),
                 i.getQuantity(), i.getInstructions())).toList();
         model.put("items", lines);
+        return new Draft(model, rx.getVersion());
     }
 
     /** Doses for small children depend on age in months, so years alone are not enough. */

@@ -131,16 +131,20 @@ signature on white paper, cropped to the signature. It is printed on new prescri
    Family members can share one number.
 4. **Ask the patient** whether they want prescriptions and reminders on WhatsApp, and tick the box only if they agree.
    Without it nothing is sent.
-5. Check the name and number carefully, because the portal has no page to correct them later. Click **Register**.
+5. Check the name and number, because prescriptions go to that number. Click **Register**.
 
 The patient gets a number such as `CLN-000001`.
+
+**To correct a mistake**, search for the patient and click **Correct details** (doctors: open the patient first). The
+corrected name is also used on prescriptions whose medicine course is still running, and later messages go to the
+corrected number. Messages that were already sent are not repeated.
 
 ## Step 7: Doctor records a visit
 
 *Doctor, page **Patients***
 
 1. Search for the patient and click the name.
-2. If needed, click **Edit allergies and conditions**. Allergies are shown in red.
+2. If needed, click **Edit allergies and conditions** (also for the blood group). Allergies are shown in red.
 3. Click **New visit** and fill in what you need:
 
    | Part | How |

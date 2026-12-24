@@ -20,6 +20,7 @@ import com.medconnect.patient.repository.ClinicPatientRepository;
 import com.medconnect.patient.repository.PatientRepository;
 import com.medconnect.tenant.service.ClinicService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -27,7 +28,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -36,6 +40,7 @@ public class PatientService {
     private final ClinicPatientRepository clinicPatients;
     private final ConsentService consentService;
     private final ClinicService clinicService;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     @Audited(action = AuditAction.CREATE, entity = "PATIENT", id = "#result.id()")
@@ -55,14 +60,10 @@ public class PatientService {
     private ClinicPatient findOrCreate(UUID clinicId, PatientInput input) {
         if (!StringUtils.hasText(input.fullName())) throw BusinessException.badRequest("Patient name is required");
         String phone = PhoneUtil.normalize(input.phone());
-        String name = input.fullName().trim().replaceAll("\\s+", " ");
+        String name = cleanName(input.fullName());
         patients.lockPhone(phone);
 
-        // Same phone and name but another birth date is another person, e.g. father and son.
-        var known = clinicPatients.findByPhoneAndName(clinicId, phone, name).stream()
-                .filter(cp -> cp.getPatient().getDateOfBirth() == null || input.dateOfBirth() == null
-                        || cp.getPatient().getDateOfBirth().equals(input.dateOfBirth()))
-                .findFirst();
+        var known = findSamePerson(clinicId, phone, name, input.dateOfBirth()).findFirst();
         Patient patient = known.map(ClinicPatient::getPatient).orElseGet(() -> {
             Patient p = new Patient();
             p.setPhone(phone);
@@ -82,6 +83,17 @@ public class PatientService {
         });
     }
 
+    /** Same phone and name but another birth date is another person, e.g. father and son. */
+    private Stream<ClinicPatient> findSamePerson(UUID clinicId, String phone, String name, LocalDate dateOfBirth) {
+        return clinicPatients.findByPhoneAndName(clinicId, phone, name).stream()
+                .filter(cp -> cp.getPatient().getDateOfBirth() == null || dateOfBirth == null
+                        || cp.getPatient().getDateOfBirth().equals(dateOfBirth));
+    }
+
+    private static String cleanName(String name) {
+        return name.trim().replaceAll("\\s+", " ");
+    }
+
     @Transactional(readOnly = true)
     @Audited(action = AuditAction.VIEW, entity = "PATIENT_SEARCH")
     public Page<PatientSummary> search(String phone, String name, Pageable pageable) {
@@ -90,6 +102,12 @@ public class PatientService {
         if (!hasPhone && !hasName) throw BusinessException.badRequest("Give a phone number or a name to search");
         return clinicPatients.search(TenantContext.requireClinicId(), hasPhone ? PhoneUtil.normalize(phone) : "",
                 hasName ? SearchUtil.likeContains(name) : "%", pageable).map(PatientSummary::of);
+    }
+
+    @Transactional(readOnly = true)
+    @Audited(action = AuditAction.VIEW, entity = "PATIENT", id = "#patientId")
+    public PatientSummary getSummary(UUID patientId) {
+        return PatientSummary.of(getLink(patientId));
     }
 
     @Transactional(readOnly = true)
@@ -103,12 +121,20 @@ public class PatientService {
     public PatientSummary update(UUID patientId, UpdatePatientRequest req) {
         ClinicPatient link = getLink(patientId);
         Patient p = link.getPatient();
-        p.setPhone(PhoneUtil.normalize(req.phone()));
-        p.setFullName(req.fullName().trim().replaceAll("\\s+", " "));
+        String phone = PhoneUtil.normalize(req.phone());
+        String name = cleanName(req.fullName());
+        patients.lockPhone(phone);
+        findSamePerson(link.getClinicId(), phone, name, req.dateOfBirth())
+                .filter(other -> !other.getId().equals(link.getId())).findFirst().ifPresent(other -> {
+                    throw BusinessException.conflict("%s already has this name and number".formatted(other.getClinicMrn()));
+                });
+        boolean printed = !name.equals(p.getFullName()) || req.gender() != p.getGender()
+                || !Objects.equals(req.dateOfBirth(), p.getDateOfBirth());
+        p.setPhone(phone);
+        p.setFullName(name);
         p.setGender(req.gender());
         p.setDateOfBirth(req.dateOfBirth());
-        p.setBloodGroup(req.bloodGroup());
-        p.setAbhaId(req.abhaId());
+        if (printed) events.publishEvent(new PatientCorrected(patientId, link.getClinicId()));
         return PatientSummary.of(link);
     }
 
@@ -118,6 +144,8 @@ public class PatientService {
         ClinicPatient link = getLink(patientId);
         link.setAllergies(req.allergies());
         link.setChronicNotes(req.chronicNotes());
+        link.getPatient().setBloodGroup(req.bloodGroup());
+        link.getPatient().setAbhaId(req.abhaId());
         return profile(link);
     }
 

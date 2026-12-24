@@ -56,6 +56,11 @@ public class PatientController {
         return ApiResponse.ok(patientService.getProfile(id));
     }
 
+    @GetMapping("/{id}/summary")
+    ApiResponse<PatientSummary> summary(@PathVariable UUID id) {
+        return ApiResponse.ok(patientService.getSummary(id));
+    }
+
     @PutMapping("/{id}")
     ApiResponse<PatientSummary> update(@PathVariable UUID id, @Valid @RequestBody UpdatePatientRequest req) {
         return ApiResponse.ok(patientService.update(id, req));

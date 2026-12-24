@@ -87,6 +87,14 @@ class ClinicFlowIT extends IntegrationTestBase {
                 """.formatted(phone.substring(1), text), APP_SECRET)).isEqualTo(200);
     }
 
+    private static String pdfText(String url) {
+        try (var pdf = new com.lowagie.text.pdf.PdfReader(URI.create(url).toURL())) {
+            return new com.lowagie.text.pdf.parser.PdfTextExtractor(pdf).getTextFromPage(1);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
     /** Makes the visit's reminder due and waits until it was sent. */
     private void sendReminderNow(String visitId) {
         eventually(() -> assertThat(reminder(visitId)).containsEntry("status", "PENDING"));
@@ -329,8 +337,20 @@ class ClinicFlowIT extends IntegrationTestBase {
         assertThat(failed.at("/items/0/errorCode").asText()).isEqualTo("131026");
         assertThat(failed.at("/items/0/recipient").asText()).contains("******");
         META.removeStub(badStub);
+
+        // the number was wrong: once corrected, the failed message goes to the right one
+        String corrected = newPhone();
+        String patientId = jdbc.queryForObject("SELECT patient_id::text FROM prescription WHERE id = ?::uuid", String.class, badRx);
+        put("/api/v1/patients/" + patientId, clinic.reception(), Map.of("phone", corrected, "fullName", "Right Name")).data();
+        // renewed without anyone opening it, because the message takes the stored file
+        eventually(() -> assertThat(jdbc.queryForObject("SELECT pdf_key FROM prescription WHERE id = ?::uuid", String.class, badRx)).isNotNull());
+        assertThat(pdfText(get("/api/v1/prescriptions/" + badRx + "/pdf", clinic.doctor()).data().path("url").asText()))
+                .contains("Right Name").doesNotContain("No WhatsApp");
         post("/api/v1/notifications/" + failed.at("/items/0/id").asText() + "/resend", clinic.admin(), null).data();
         eventually(() -> assertThat(notification(badRx)).containsEntry("status", "SENT"));
+        assertThat(messagesTo(corrected)).singleElement()
+                .satisfies(m -> assertThat(m.getBodyAsString()).contains("Right Name").doesNotContain("No WhatsApp"));
+        assertThat(messagesTo(bad)).hasSize(1);
     }
 
     @Test
@@ -402,6 +422,42 @@ class ClinicFlowIT extends IntegrationTestBase {
                 "SELECT channel || ' ' || status FROM notification WHERE clinic_id = ? AND reference_type = 'REPORT'",
                 String.class, clinic.id())).containsExactlyInAnyOrder("WHATSAPP SENT", "EMAIL SENT"));
         assertThat(mail.sent).anySatisfy(m -> assertThat(m.getAllRecipients()[0]).hasToString(clinic.doctorEmail()));
+    }
+
+    @Test
+    void receptionCorrectsAPatient() {
+        TestClinic clinic = newClinic();
+        String phone = newPhone();
+        JsonNode saved = post("/api/v1/visits", clinic.doctor(),
+                visit(patient(phone, "Rvai Kumar", false), List.of(medicine("Cefixime", 10)))).data();
+        String path = "/api/v1/patients/" + saved.path("patientId").asText();
+        String pdfPath = "/api/v1/prescriptions/" + saved.path("prescriptionId").asText() + "/pdf";
+        // several people opening it while the worker creates it
+        assertThat(java.util.stream.IntStream.range(0, 6).parallel().map(i -> get(pdfPath, clinic.doctor()).status()).boxed().toList())
+                .containsOnly(200);
+        put(path + "/medical-info", clinic.doctor(), Map.of("allergies", "Penicillin", "bloodGroup", "O+")).data();
+        assertThat(pdfText(get(pdfPath, clinic.doctor()).data().path("url").asText())).contains("Rvai Kumar");
+
+        assertThat(get(path + "/summary", clinic.reception()).data().has("bloodGroup")).isFalse();
+        String corrected = newPhone();
+        put(path, clinic.reception(), Map.of("phone", corrected, "fullName", " Ravi  Kumar ")).data();
+
+        JsonNode profile = get(path, clinic.doctor()).data();
+        assertThat(profile.path("fullName").asText()).isEqualTo("Ravi Kumar");
+        assertThat(profile.path("phone").asText()).isEqualTo(corrected);
+        assertThat(profile.path("bloodGroup").asText()).as("not lost by a correction at reception").isEqualTo("O+");
+        assertThat(profile.path("allergies").asText()).isEqualTo("Penicillin");
+        assertThat(pdfText(get(pdfPath, clinic.doctor()).data().path("url").asText()))
+                .contains("Ravi Kumar").doesNotContain("Rvai");
+
+        JsonNode other = post("/api/v1/patients", clinic.reception(), patient(newPhone(), "Other", false)).data();
+        assertThat(put("/api/v1/patients/" + other.path("id").asText(), clinic.reception(),
+                Map.of("phone", corrected, "fullName", "ravi kumar")).status()).as("two records of one person").isEqualTo(409);
+
+        TestClinic stranger = newClinic();
+        assertThat(get(path + "/summary", stranger.reception()).status()).isEqualTo(404);
+        assertThat(put(path, stranger.reception(), Map.of("phone", corrected, "fullName", "X")).status()).isEqualTo(404);
+        assertThat(get(path + "/summary", clinic.admin()).status()).isEqualTo(403);
     }
 
     @Test
