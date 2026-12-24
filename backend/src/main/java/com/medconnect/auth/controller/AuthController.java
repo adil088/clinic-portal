@@ -1,0 +1,62 @@
+package com.medconnect.auth.controller;
+
+import com.medconnect.auth.dto.AuthDtos.ChangePasswordRequest;
+import com.medconnect.auth.dto.AuthDtos.ForgotPasswordRequest;
+import com.medconnect.auth.dto.AuthDtos.LoginRequest;
+import com.medconnect.auth.dto.AuthDtos.RefreshRequest;
+import com.medconnect.auth.dto.AuthDtos.ResetPasswordRequest;
+import com.medconnect.auth.dto.AuthDtos.TokenResponse;
+import com.medconnect.auth.service.AuthService;
+import com.medconnect.auth.service.PasswordService;
+import com.medconnect.common.dto.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@Tag(name = "Auth")
+@RestController
+@RequestMapping("/api/v1/auth")
+@RequiredArgsConstructor
+public class AuthController {
+    private final AuthService authService;
+    private final PasswordService passwordService;
+
+    @PostMapping("/login")
+    ApiResponse<TokenResponse> login(@Valid @RequestBody LoginRequest req, HttpServletRequest http) {
+        return ApiResponse.ok(authService.login(req.email(), req.password(), http.getRemoteAddr()));
+    }
+
+    @PostMapping("/refresh")
+    ApiResponse<TokenResponse> refresh(@Valid @RequestBody RefreshRequest req) {
+        return ApiResponse.ok(authService.refresh(req.refreshToken()));
+    }
+
+    @PostMapping("/logout")
+    ApiResponse<Void> logout(@Valid @RequestBody RefreshRequest req) {
+        authService.logout(req.refreshToken());
+        return ApiResponse.ok();
+    }
+
+    @PostMapping("/forgot-password")
+    ApiResponse<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest req) {
+        passwordService.sendResetOtp(req.email());
+        return ApiResponse.ok();
+    }
+
+    @PostMapping("/reset-password")
+    ApiResponse<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest req) {
+        passwordService.resetPassword(req.email(), req.otp(), req.newPassword());
+        return ApiResponse.ok();
+    }
+
+    @PostMapping("/change-password")
+    ApiResponse<Void> changePassword(@Valid @RequestBody ChangePasswordRequest req) {
+        passwordService.changePassword(req.currentPassword(), req.newPassword());
+        return ApiResponse.ok();
+    }
+}

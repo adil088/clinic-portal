@@ -1,0 +1,141 @@
+package com.medconnect.notification.service;
+
+import com.medconnect.audit.AuditAction;
+import com.medconnect.audit.Audited;
+import com.medconnect.common.exception.BusinessException;
+import com.medconnect.common.messaging.OutboxService;
+import com.medconnect.common.messaging.Queues;
+import com.medconnect.common.tenant.TenantContext;
+import com.medconnect.notification.Channel;
+import com.medconnect.notification.NotificationStatus;
+import com.medconnect.notification.NotificationStatusChanged;
+import com.medconnect.notification.channel.MessageChannelSender;
+import com.medconnect.notification.dto.NotificationResponse;
+import com.medconnect.notification.entity.Notification;
+import com.medconnect.notification.entity.NotificationPayload;
+import com.medconnect.notification.repository.NotificationRepository;
+import com.medconnect.patient.service.ConsentService;
+import com.medconnect.tenant.service.ClinicService;
+import com.medconnect.tenant.service.ClinicSettingService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+
+/** Creates notification rows and queues them; NotificationDispatcher does the sending. */
+@Service
+@RequiredArgsConstructor
+public class NotificationService {
+    private final NotificationRepository notifications;
+    private final ConsentService consentService;
+    private final ClinicService clinicService;
+    private final ClinicSettingService settingService;
+    private final OutboxService outbox;
+    private final ApplicationEventPublisher events;
+    private final List<MessageChannelSender> senders;
+
+    /** Safe to call again with the same idempotency key: the first notification is returned. */
+    @Transactional
+    public NotificationResponse enqueue(NotificationRequest req) {
+        notifications.lockKey(req.idempotencyKey());
+        return NotificationResponse.of(notifications.findByIdempotencyKey(req.idempotencyKey())
+                .orElseGet(() -> create(req)));
+    }
+
+    private Notification create(NotificationRequest req) {
+        UUID clinicId = TenantContext.requireClinicId();
+        Notification n = new Notification();
+        n.setClinicId(clinicId);
+        n.setPatientId(req.patientId());
+        n.setVisitId(req.visitId());
+        n.setRecipient(req.recipient());
+        n.setChannel(req.channel());
+        n.setTemplateCode(req.template());
+        n.setLanguage(settingService.get(clinicId).getDefaultLanguage());
+        n.setPayload(new NotificationPayload(req.params(), req.documentKey(), req.documentFileName()));
+        n.setReferenceType(req.referenceType());
+        n.setReferenceId(req.referenceId());
+        n.setIdempotencyKey(req.idempotencyKey());
+        n.setStatus(NotificationStatus.PENDING);
+        notifications.saveAndFlush(n);
+        queueOrSkip(n);
+        return n;
+    }
+
+    /** Admin's "Resend" button for a failed or skipped message. */
+    @Transactional
+    @Audited(action = AuditAction.UPDATE, entity = "NOTIFICATION", id = "#id")
+    public NotificationResponse resend(UUID id) {
+        Notification n = notifications.lockById(id).orElseThrow(() -> BusinessException.notFound("Notification"));
+        if (n.getStatus() != NotificationStatus.FAILED && n.getStatus() != NotificationStatus.SKIPPED) {
+            throw BusinessException.conflict("Only failed or skipped messages can be resent");
+        }
+        n.setStatus(NotificationStatus.PENDING);
+        n.setAttempts(0);
+        n.setProviderMessageId(null);
+        n.setErrorCode(null);
+        n.setErrorMessage(null);
+        queueOrSkip(n);
+        return NotificationResponse.of(n);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<NotificationResponse> list(NotificationStatus status, Pageable pageable) {
+        List<NotificationStatus> statuses = status != null ? List.of(status) : Arrays.asList(NotificationStatus.values());
+        return notifications.list(TenantContext.requireClinicId(), statuses, pageable).map(NotificationResponse::of);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean canWhatsApp(UUID clinicId, UUID patientId) {
+        return settingService.get(clinicId).isWhatsappEnabled()
+                && consentService.isGranted(patientId, clinicId, Channel.WHATSAPP);
+    }
+
+    /** Sends the same message by SMS if the clinic allows it. SMS needs its own consent. */
+    @Transactional
+    public void fallBackToSms(Notification n) {
+        if (n.getChannel() != Channel.WHATSAPP || n.getPatientId() == null
+                || !settingService.get(n.getClinicId()).isSmsFallbackEnabled()) return;
+        TenantContext.run(n.getClinicId(), () -> enqueue(new NotificationRequest(n.getPatientId(), n.getVisitId(),
+                n.getRecipient(), Channel.SMS, n.getTemplateCode(), n.getPayload().params(),
+                n.getPayload().documentKey(), n.getPayload().documentFileName(), n.getReferenceType(),
+                n.getReferenceId(), n.getIdempotencyKey() + ":SMS")));
+    }
+
+    void queue(Notification n, String routingKey) {
+        outbox.record("NOTIFICATION", n.getId(), routingKey,
+                new NotificationDispatchEvent(n.getId(), n.getClinicId()));
+    }
+
+    private void queueOrSkip(Notification n) {
+        String reason = skipReason(n);
+        if (reason == null) {
+            queue(n, Queues.NOTIFICATION);
+            return;
+        }
+        n.setStatus(NotificationStatus.SKIPPED);
+        n.setErrorCode(reason);
+        events.publishEvent(new NotificationStatusChanged(n.getReferenceType(), n.getReferenceId(),
+                NotificationStatus.SKIPPED, reason));
+        fallBackToSms(n);
+    }
+
+    /** Also checked right before sending, because a STOP can arrive while the message is queued. */
+    String skipReason(Notification n) {
+        if (!clinicService.isActive(n.getClinicId())) return "CLINIC_SUSPENDED";
+        if (n.getChannel() == Channel.WHATSAPP && !settingService.get(n.getClinicId()).isWhatsappEnabled()) {
+            return "CHANNEL_DISABLED";
+        }
+        if (senders.stream().noneMatch(s -> s.channel() == n.getChannel())) return "CHANNEL_UNAVAILABLE";
+        if (n.getPatientId() != null && !consentService.isGranted(n.getPatientId(), n.getClinicId(), n.getChannel())) {
+            return "NO_CONSENT";
+        }
+        return null;
+    }
+}

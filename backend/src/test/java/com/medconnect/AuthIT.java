@@ -1,0 +1,105 @@
+package com.medconnect;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import org.awaitility.Awaitility;
+import org.junit.jupiter.api.Test;
+
+import java.time.Duration;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class AuthIT extends IntegrationTestBase {
+
+    private Reply refresh(String token) {
+        return post("/api/v1/auth/refresh", null, Map.of("refreshToken", token));
+    }
+
+    @Test
+    void refreshTokensRotateAndReuseEndsTheSession() {
+        TestClinic clinic = newClinic();
+        String first = login(clinic.doctorEmail(), PASSWORD).data().path("refreshToken").asText();
+        JsonNode rotated = refresh(first).data();
+        assertThat(get("/api/v1/doctors/me", rotated.path("accessToken").asText()).status()).isEqualTo(200);
+        assertThat(refresh(first).status()).as("a used token").isEqualTo(401);
+        assertThat(refresh(rotated.path("refreshToken").asText()).status()).as("its whole family").isEqualTo(401);
+    }
+
+    @Test
+    void rolesAndMissingTokens() {
+        TestClinic clinic = newClinic();
+        assertThat(get("/api/v1/clinic/settings", null).status()).isEqualTo(401);
+        assertThat(get("/api/v1/clinic/settings", null).errorCode()).isEqualTo("UNAUTHORIZED");
+        assertThat(get("/api/v1/clinic/settings", clinic.doctor() + "x").status()).isEqualTo(401);
+        assertThat(get("/api/v1/clinic/settings", clinic.doctor()).status()).isEqualTo(403);
+        assertThat(get("/api/v1/admin/clinics", clinic.admin()).status()).isEqualTo(403);
+        assertThat(get("/api/v1/notifications", superAdmin()).status()).isEqualTo(403);
+        assertThat(post("/api/v1/clinic/users", clinic.admin(), Map.of("fullName", "X", "email", "x@test.local",
+                "password", PASSWORD, "role", "SUPER_ADMIN")).status()).isEqualTo(400);
+        assertThat(get("/api/v1/nothing-here", clinic.admin()).status()).isEqualTo(404);
+    }
+
+    @Test
+    void repeatedWrongPasswordsAreBlocked() {
+        TestClinic clinic = newClinic();
+        for (int i = 0; i < 5; i++) assertThat(login(clinic.adminEmail(), "wrong").status()).isEqualTo(401);
+        assertThat(login(clinic.adminEmail(), PASSWORD).errorCode()).isEqualTo("TOO_MANY_REQUESTS");
+        assertThat(login(clinic.doctorEmail(), PASSWORD).status()).as("other users are not affected").isEqualTo(200);
+    }
+
+    @Test
+    void suspendedClinicsAndDisabledUsersCannotSignIn() {
+        TestClinic clinic = newClinic();
+        String session = login(clinic.doctorEmail(), PASSWORD).data().path("refreshToken").asText();
+        String status = "/api/v1/admin/clinics/" + clinic.id() + "/status";
+        patch(status, superAdmin(), Map.of("status", "SUSPENDED")).data();
+        assertThat(login(clinic.adminEmail(), PASSWORD).status()).isEqualTo(403);
+        assertThat(refresh(session).status()).isEqualTo(403);
+        patch(status, superAdmin(), Map.of("status", "ACTIVE")).data();
+        assertThat(login(clinic.adminEmail(), PASSWORD).status()).isEqualTo(200);
+
+        String doctorId = jdbc.queryForObject("SELECT id::text FROM app_user WHERE email = ?", String.class, clinic.doctorEmail());
+        patch("/api/v1/clinic/users/" + doctorId + "/status", clinic.admin(), Map.of("status", "DISABLED")).data();
+        assertThat(login(clinic.doctorEmail(), PASSWORD).status()).isEqualTo(403);
+    }
+
+    @Test
+    void passwordResetByEmailCode() {
+        TestClinic clinic = newClinic();
+        String forgot = "/api/v1/auth/forgot-password";
+        assertThat(post(forgot, null, Map.of("email", "nobody@test.local")).status()).isEqualTo(200);
+        assertThat(post(forgot, null, Map.of("email", clinic.doctorEmail())).status()).isEqualTo(200);
+        String otp = Awaitility.await().atMost(Duration.ofSeconds(5)).until(() -> mail.sent.stream().map(m -> {
+            try {
+                if (!m.getAllRecipients()[0].toString().equals(clinic.doctorEmail())) return null;
+                var code = Pattern.compile("\\d{6}").matcher(m.getContent().toString());
+                return code.find() ? code.group() : null;
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        }).filter(java.util.Objects::nonNull).findFirst().orElse(null), java.util.Objects::nonNull);
+
+        String wrong = otp.equals("000000") ? "111111" : "000000";
+        String reset = "/api/v1/auth/reset-password";
+        assertThat(post(reset, null, Map.of("email", clinic.doctorEmail(), "otp", wrong, "newPassword", "Another-Pass-1"))
+                .status()).isEqualTo(400);
+        assertThat(post(reset, null, Map.of("email", clinic.doctorEmail(), "otp", otp, "newPassword", "Another-Pass-1"))
+                .status()).isEqualTo(200);
+        assertThat(login(clinic.doctorEmail(), PASSWORD).status()).isEqualTo(401);
+        assertThat(login(clinic.doctorEmail(), "Another-Pass-1").status()).isEqualTo(200);
+        assertThat(post(reset, null, Map.of("email", clinic.doctorEmail(), "otp", otp, "newPassword", "Another-Pass-2"))
+                .status()).as("a code works once").isEqualTo(400);
+    }
+
+    @Test
+    void invalidInputUsesTheErrorEnvelope() {
+        TestClinic clinic = newClinic();
+        Reply reply = post("/api/v1/visits", clinic.doctor(), Map.of("visitType", "NEW"));
+        assertThat(reply.status()).isEqualTo(400);
+        assertThat(reply.errorCode()).isEqualTo("VALIDATION_FAILED");
+        assertThat(reply.body().path("success").asBoolean()).isFalse();
+        assertThat(post("/api/v1/patients", clinic.reception(), Map.of("phone", "123", "fullName", "A")).status()).isEqualTo(400);
+        assertThat(get("/api/v1/clinic/users?sort=bogus", clinic.admin()).status()).isEqualTo(400);
+    }
+}

@@ -1,0 +1,41 @@
+# Development values only; they match docker-compose.yml.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/medconnect
+    username: medconnect
+    password: medconnect
+  data.redis:
+    host: localhost
+    port: 6380
+  rabbitmq:
+    host: localhost
+    username: medconnect
+    password: medconnect
+  mail:
+    host: localhost
+    port: 1025
+    properties:
+      mail.smtp.auth: false
+      mail.smtp.starttls.enable: false
+
+springdoc:
+  api-docs.enabled: true
+  swagger-ui.enabled: true
+
+app:
+  cors-allowed-origins: http://localhost:5173,http://localhost:3000
+  security:
+    jwt-secret: ZGV2LW9ubHktand0LXNlY3JldC1kby1ub3QtdXNlLWluLXByb2Q=
+    encryption-key: ZGV2LW9ubHktMzItYnl0ZS1hZXMta2V5LTAxMjM0NTY=
+  bootstrap-admin:
+    email: admin@medconnect.local
+    password: ChangeMe#12345
+  storage:
+    bucket: medconnect
+    endpoint: http://localhost:9000
+    access-key: medconnect
+    secret-key: medconnect-secret
+    create-bucket: true
+  messaging:
+    provider: ${MESSAGING_PROVIDER:log}
+    email-from: no-reply@medconnect.local

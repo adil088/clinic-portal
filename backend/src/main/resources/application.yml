@@ -1,0 +1,105 @@
+# Every secret comes from the environment and has no default here, so a
+# misconfigured production instance fails at startup. Dev values: application-dev.yml.
+spring:
+  application:
+    name: clinic-portal
+  threads.virtual.enabled: true
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari.data-source-properties:
+      logServerErrorDetail: false   # driver errors would otherwise put row values (patient data) in the log
+  jpa:
+    open-in-view: false
+    hibernate.ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+      hibernate.jdbc.batch_size: 50
+      hibernate.default_batch_fetch_size: 50
+  data.redis:
+    host: ${REDIS_HOST}
+    port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:}
+  rabbitmq:
+    host: ${RABBITMQ_HOST}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME}
+    password: ${RABBITMQ_PASSWORD}
+    publisher-confirm-type: simple
+    listener:
+      simple:
+        concurrency: 2
+        max-concurrency: 10
+        prefetch: 10
+        default-requeue-rejected: false   # exhausted messages go to <queue>.dlq
+        retry:
+          enabled: true
+          max-attempts: 4
+          initial-interval: 1s
+          multiplier: 3
+          max-interval: 15s
+  mail:
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_AUTH:true}
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:true}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+  servlet.multipart:
+    max-file-size: 1MB
+    max-request-size: 2MB
+
+server:
+  port: 8080
+  shutdown: graceful
+  # set to "native" only when running behind a trusted proxy that sets X-Forwarded-For
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
+
+# metrics and health live on a separate port that must not be exposed publicly
+management:
+  server.port: ${MANAGEMENT_PORT:8081}
+  endpoints.web.exposure.include: health,prometheus
+  endpoint.health.probes.enabled: true
+
+springdoc:
+  api-docs.enabled: ${SWAGGER_ENABLED:false}
+  swagger-ui.enabled: ${SWAGGER_ENABLED:false}
+
+app:
+  cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+  security:
+    jwt-secret: ${JWT_SECRET}                      # base64, at least 32 bytes
+    encryption-key: ${FIELD_ENCRYPTION_KEY}        # base64, exactly 32 bytes
+    access-token-ttl: 15m
+    refresh-token-ttl: 7d
+    max-login-failures: 5
+    login-failure-window: 15m
+  bootstrap-admin:
+    email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+  storage:
+    bucket: ${S3_BUCKET}
+    region: ${S3_REGION:ap-south-1}
+    endpoint: ${S3_ENDPOINT:}                      # empty = real AWS S3
+    public-endpoint: ${S3_PUBLIC_ENDPOINT:}        # host used in pre-signed links, defaults to endpoint
+    access-key: ${S3_ACCESS_KEY:}                  # empty = default AWS credential chain (IAM role)
+    secret-key: ${S3_SECRET_KEY:}
+    create-bucket: false
+  messaging:
+    provider: ${MESSAGING_PROVIDER:meta}           # meta | log (log = dev only, sends nothing)
+    email-from: ${EMAIL_FROM}
+    retry-delays: 1m,5m,30m
+    max-messages-per-second: 60
+    whatsapp:
+      base-url: https://graph.facebook.com
+      api-version: ${WHATSAPP_API_VERSION:v23.0}
+      phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+      access-token: ${WHATSAPP_ACCESS_TOKEN:}
+      app-secret: ${WHATSAPP_APP_SECRET:}
+      verify-token: ${WHATSAPP_VERIFY_TOKEN:}
+  scheduling.enabled: true

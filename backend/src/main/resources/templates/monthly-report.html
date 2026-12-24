@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Monthly report</title>
+    <style>
+        @page { size: A4; margin: 16mm 15mm 18mm; @bottom-center { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; color: #666; } }
+        body { font-family: Helvetica, sans-serif; font-size: 10pt; color: #1c2733; }
+        h1 { font-size: 16pt; margin: 0; color: #1f5f8b; }
+        h2 { font-size: 11.5pt; margin: 16pt 0 4pt; }
+        .muted { color: #55606b; }
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; border-bottom: 1pt solid #1c2733; padding: 4pt 6pt 4pt 0; font-size: 9pt; }
+        td { border-bottom: 0.5pt solid #d5dbe1; padding: 4pt 6pt 4pt 0; }
+        tr { page-break-inside: avoid; }
+        .num { text-align: right; }
+        .totals { margin-top: 10pt; }
+        .totals td { width: 25%; border: none; }
+        .big { font-size: 17pt; font-weight: bold; }
+        .bar { background: #1f5f8b; height: 7pt; }
+    </style>
+</head>
+<body>
+<h1 th:text="'Report for ' + ${month}">Report</h1>
+<div class="muted" th:text="'Dr. ' + ${doctorName} + ', ' + ${clinicName}">Doctor</div>
+
+<table class="totals">
+    <tr>
+        <td><div class="big" th:text="${s.totalVisits}">0</div>visits</td>
+        <td><div class="big" th:text="${s.uniquePatients}">0</div>patients</td>
+        <td><div class="big" th:text="${s.newPatients}">0</div>new patients</td>
+        <td><div class="big" th:text="${s.followUpVisits}">0</div>follow-up visits</td>
+    </tr>
+</table>
+<p th:if="${s.busiestWeekday}">Average of <b th:text="${s.averageVisitsPerDay}">0</b> visits per working day; the busiest
+    weekday was <b th:text="${s.busiestWeekday}">Monday</b>. Consultation fees: INR <b th:text="${s.consultationFees}">0</b>.</p>
+
+<h2>Top diagnoses</h2>
+<table>
+    <tr><th>Diagnosis</th><th style="width: 30%">Share</th><th class="num">%</th><th class="num">Cases</th><th class="num">Previous month</th></tr>
+    <tr th:each="d : ${s.topDiagnoses}">
+        <td th:text="${d.name}">Fever</td>
+        <td><div class="bar" th:style="'width: ' + ${d.sharePercent} + '%'"></div></td>
+        <td class="num" th:text="${d.sharePercent}">10</td>
+        <td class="num" th:text="${d.count}">1</td>
+        <td class="num" th:text="${d.previousMonthCount}">0</td>
+    </tr>
+</table>
+
+<h2>Top medicines</h2>
+<table>
+    <tr><th>Medicine</th><th class="num">Prescriptions</th></tr>
+    <tr th:each="m : ${s.topMedicines}"><td th:text="${m.name}">Medicine</td><td class="num" th:text="${m.count}">1</td></tr>
+</table>
+
+<h2>Patients</h2>
+<table>
+    <tr><th>Age</th><th class="num">Patients</th></tr>
+    <tr th:each="a : ${s.ageBands}"><td th:text="${a.name}">18-39</td><td class="num" th:text="${a.count}">1</td></tr>
+</table>
+<table>
+    <tr><th>Gender</th><th class="num">Patients</th></tr>
+    <tr th:each="g : ${s.genders}"><td th:text="${#strings.capitalize(#strings.toLowerCase(g.name))}">Male</td><td class="num" th:text="${g.count}">1</td></tr>
+</table>
+
+<h2>Follow-up reminders</h2>
+<table>
+    <tr><th>Sent</th><th>Delivered</th><th>Read</th><th>Returned within 7 days</th></tr>
+    <tr>
+        <td th:text="${s.followUps.reminded}">0</td><td th:text="${s.followUps.delivered}">0</td>
+        <td th:text="${s.followUps.read}">0</td>
+        <td th:text="${s.followUps.returned} + ' (' + ${s.followUps.returnedPercent} + '%)'">0</td>
+    </tr>
+</table>
+
+<h2>WhatsApp messages</h2>
+<table>
+    <tr><th>Sent</th><th>Delivered</th><th>Failed</th><th>Not sent (off or no consent)</th></tr>
+    <tr>
+        <td th:text="${s.whatsapp.sent}">0</td><td th:text="${s.whatsapp.delivered}">0</td>
+        <td th:text="${s.whatsapp.failed}">0</td><td th:text="${s.whatsapp.skipped}">0</td>
+    </tr>
+</table>
+</body>
+</html>

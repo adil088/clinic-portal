@@ -1,0 +1,41 @@
+# Local infrastructure. Credentials here are for development only and match application-dev.yml.
+name: clinic-portal
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: medconnect
+      POSTGRES_USER: medconnect
+      POSTGRES_PASSWORD: medconnect
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:6380:6379"]
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: medconnect
+      RABBITMQ_DEFAULT_PASS: medconnect
+    ports: ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
+
+  # S3-compatible storage for local use; production uses AWS S3
+  s3:
+    image: rustfs/rustfs:1.1.0
+    environment:
+      RUSTFS_ACCESS_KEY: medconnect
+      RUSTFS_SECRET_KEY: medconnect-secret
+      RUSTFS_REGION: ap-south-1
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    volumes: ["s3data:/data"]
+
+  # catches all outgoing email: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+
+volumes:
+  pgdata:
+  s3data:

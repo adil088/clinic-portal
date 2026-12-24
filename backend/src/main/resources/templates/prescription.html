@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Prescription</title>
+    <style>
+        @page { size: A4; margin: 16mm 15mm 18mm; @bottom-center { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; color: #666; } }
+        body { font-family: Helvetica, sans-serif; font-size: 10pt; color: #1c2733; }
+        table { width: 100%; border-collapse: collapse; }
+        td, th { vertical-align: top; text-align: left; }
+        .head { border-bottom: 1.5pt solid #1f5f8b; padding-bottom: 6pt; }
+        .head td { width: 50%; }
+        .right { text-align: right; }
+        .name { font-size: 14pt; font-weight: bold; color: #1f5f8b; }
+        .muted { color: #55606b; font-size: 9pt; }
+        .patient { margin-top: 8pt; border-bottom: 0.5pt solid #b8c2cc; }
+        .patient td { padding: 3pt 8pt 6pt 0; }
+        .revised { margin-top: 8pt; padding: 5pt 8pt; border: 1pt solid #a33; color: #a33; font-weight: bold; }
+        h2 { font-size: 10.5pt; margin: 12pt 0 3pt; }
+        p { margin: 0; white-space: pre-wrap; }
+        .rx th { border-bottom: 1pt solid #1c2733; padding: 4pt 6pt 4pt 0; font-size: 9pt; }
+        .rx td { border-bottom: 0.5pt solid #d5dbe1; padding: 5pt 6pt 5pt 0; }
+        .rx tr { page-break-inside: avoid; }
+        .sign { margin-top: 28pt; page-break-inside: avoid; }
+        .sign img { max-height: 45pt; max-width: 150pt; }
+    </style>
+</head>
+<body>
+<table class="head">
+    <tr>
+        <td>
+            <div class="name" th:text="${clinicName}">Clinic</div>
+            <div class="muted" th:text="${clinicAddress}">Address</div>
+            <div class="muted" th:if="${clinicPhone}" th:text="'Phone: ' + ${clinicPhone}">Phone</div>
+            <div class="muted" th:if="${clinicRegistration}" th:text="'Clinic reg. no: ' + ${clinicRegistration}">Reg</div>
+        </td>
+        <td class="right">
+            <div class="name" th:text="'Dr. ' + ${doctorName}">Doctor</div>
+            <div class="muted" th:if="${qualification}" th:text="${qualification}">MBBS</div>
+            <div class="muted" th:if="${specialization}" th:text="${specialization}">Specialisation</div>
+            <div class="muted" th:text="'Reg. no: ' + ${registrationNo}">Reg</div>
+        </td>
+    </tr>
+</table>
+
+<div class="revised" th:if="${revised}">REVISED: this replaces the earlier prescription for this visit.</div>
+
+<table class="patient">
+    <tr>
+        <td><b>Patient:</b> <span th:text="${patientName}">Name</span></td>
+        <td><span th:if="${patientAge}"><b>Age:</b> <span th:text="${patientAge}">30</span></span></td>
+        <td><span th:if="${patientGender}"><b>Sex:</b> <span th:text="${patientGender}">Male</span></span></td>
+        <td class="right"><b>Date:</b> <span th:text="${date}">01 Jan 2026</span></td>
+    </tr>
+</table>
+
+<div th:if="${vitals}" class="muted" style="margin-top: 6pt">
+    <span th:if="${vitals?.bp}" th:text="'BP ' + ${vitals?.bp} + ' mmHg   '">BP</span>
+    <span th:if="${vitals?.pulse}" th:text="'Pulse ' + ${vitals?.pulse} + '/min   '">Pulse</span>
+    <span th:if="${vitals?.tempF}" th:text="'Temp ' + ${vitals?.tempF} + ' F   '">Temp</span>
+    <span th:if="${vitals?.weightKg}" th:text="'Weight ' + ${vitals?.weightKg} + ' kg   '">Weight</span>
+    <span th:if="${vitals?.spo2}" th:text="'SpO2 ' + ${vitals?.spo2} + '%'">SpO2</span>
+</div>
+
+<div th:unless="${#strings.isEmpty(complaint)}"><h2>Complaint</h2><p th:text="${complaint}">Complaint</p></div>
+<div th:unless="${#strings.isEmpty(diagnosis)}"><h2>Diagnosis</h2><p th:text="${diagnosis}">Diagnosis</p></div>
+
+<h2>Medicines</h2>
+<table class="rx">
+    <thead>
+    <tr><th>#</th><th>Medicine</th><th>Dose</th><th>Frequency</th><th>When</th><th>Days</th><th>Qty</th></tr>
+    </thead>
+    <tbody>
+    <tr th:each="item, row : ${items}">
+        <td th:text="${row.count}">1</td>
+        <td>
+            <b th:text="${item.medicine}">Medicine</b>
+            <div class="muted" th:if="${item.instructions}" th:text="${item.instructions}">Instructions</div>
+        </td>
+        <td th:text="${item.dosage}">1 tablet</td>
+        <td th:text="${item.frequency}">1-0-1</td>
+        <td th:text="${item.timing}">After food</td>
+        <td th:text="${item.days}">5</td>
+        <td th:text="${item.quantity}">10</td>
+    </tr>
+    </tbody>
+</table>
+<div class="muted" style="margin-top: 4pt">Frequency is morning-afternoon-night. Course ends on <span th:text="${endDate}">date</span>.</div>
+
+<div th:unless="${#strings.isEmpty(advice)}"><h2>Advice</h2><p th:text="${advice}">Advice</p></div>
+<div th:if="${followUp}"><h2>Follow-up</h2><p th:text="${followUp}">Date</p></div>
+
+<div class="sign right">
+    <div th:if="${signature}"><img th:src="${signature}" alt="Signature"/></div>
+    <div><b th:text="'Dr. ' + ${doctorName}">Doctor</b></div>
+    <div class="muted" th:text="'Reg. no: ' + ${registrationNo}">Reg</div>
+</div>
+</body>
+</html>
