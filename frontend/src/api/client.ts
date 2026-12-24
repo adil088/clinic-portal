@@ -1,0 +1,118 @@
+import { getSession, setSession, signedIn, signedOut, storedRefreshToken } from './session'
+import type { TokenResponse } from './types'
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+export const errorMessage = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong. Try again.')
+
+interface Envelope<T> {
+  success: boolean
+  data: T
+  error: { code: string; message: string } | null
+}
+
+async function send<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`/api/v1${path}`, {
+      method,
+      headers: {
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: 'no-store',
+    })
+  } catch {
+    throw new ApiError(0, 'NETWORK', 'Cannot reach the server. Check your internet connection.')
+  }
+  const envelope = (await response.json().catch(() => null)) as Envelope<T> | null
+  if (!response.ok || !envelope?.success) {
+    throw new ApiError(
+      response.status,
+      envelope?.error?.code ?? 'UNKNOWN',
+      envelope?.error?.message ?? 'The server is not available right now. Try again in a minute.',
+    )
+  }
+  return envelope.data
+}
+
+/**
+ * A refresh token works once, and using it twice ends the session. So refreshing is serialised, across
+ * tabs too, and whoever waited first checks whether the work is already done.
+ */
+let queue: Promise<unknown> = Promise.resolve()
+
+function exclusively<T>(work: () => Promise<T>): Promise<T> {
+  if (navigator.locks) return navigator.locks.request('clinic-portal.refresh', work) as Promise<T>
+  const run = queue.then(work) // plain http on a local network has no Web Locks
+  queue = run.catch(() => undefined)
+  return run
+}
+
+function refresh(staleToken: string | null): Promise<void> {
+  return exclusively(async () => {
+    const current = getSession()
+    if (current.status === 'signedIn' && current.accessToken !== staleToken) return
+    const refreshToken = storedRefreshToken()
+    if (!refreshToken) {
+      signedOut()
+      return
+    }
+    try {
+      signedIn(await send<TokenResponse>('POST', '/auth/refresh', { refreshToken }))
+    } catch (e) {
+      // only a clear "no" ends the session; a network problem must not sign the doctor out
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) signedOut()
+      throw e
+    }
+  })
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const session = getSession()
+  const token = session.status === 'signedIn' ? session.accessToken : null
+  try {
+    return await send<T>(method, path, body, token ?? undefined)
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.status !== 401 || !token) throw e
+  }
+  await refresh(token)
+  const renewed = getSession()
+  if (renewed.status !== 'signedIn') throw new ApiError(401, 'UNAUTHORIZED', 'Please sign in again.')
+  return send<T>(method, path, body, renewed.accessToken)
+}
+
+export const api = {
+  get: <T>(path: string) => request<T>('GET', path),
+  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
+  put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
+}
+
+export async function login(email: string, password: string) {
+  signedIn(await send<TokenResponse>('POST', '/auth/login', { email, password }))
+}
+
+/** Restores the login after a page load. */
+export async function restoreSession() {
+  setSession({ status: 'loading' })
+  try {
+    await refresh(null)
+  } catch {
+    if (getSession().status === 'loading') setSession({ status: 'offline' })
+  }
+}
+
+export function logout() {
+  const refreshToken = storedRefreshToken()
+  signedOut()
+  if (refreshToken) void send('POST', '/auth/logout', { refreshToken }).catch(() => undefined)
+}
