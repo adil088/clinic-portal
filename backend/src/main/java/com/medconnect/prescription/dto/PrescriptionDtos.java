@@ -1,5 +1,6 @@
 package com.medconnect.prescription.dto;
 
+import com.medconnect.common.validation.Checks.Printable;
 import com.medconnect.prescription.entity.MedicineTiming;
 import com.medconnect.prescription.entity.Prescription;
 import com.medconnect.prescription.entity.PrescriptionItem;
@@ -20,13 +21,15 @@ public final class PrescriptionDtos {
     private PrescriptionDtos() {}
 
     /** medicineId from the master list, or medicineName as free text. */
-    public record ItemInput(Long medicineId, @Size(max = 300) String medicineName, @Size(max = 50) String dosage,
+    public record ItemInput(Long medicineId, @Size(max = 300) @Printable String medicineName,
+                            @Size(max = 50) @Printable String dosage,
                             @NotBlank @Size(max = 20)
                             @Pattern(regexp = "[0-9½¼./]+(-[0-9½¼./]+){1,3}|SOS|OD|BD|TDS|QID|HS|STAT|WEEKLY",
                                     message = "must be like 1-0-1 or a code such as SOS")
                             String frequency,
                             MedicineTiming timing, @NotNull @Min(1) @Max(365) Integer durationDays,
-                            @Min(1) @Max(10000) Integer quantity, @Size(max = 300) String instructions) {}
+                            @Min(1) @Max(10000) Integer quantity,
+                            @Size(max = 300) @Printable String instructions) {}
 
     public record PrescriptionInput(@Size(max = 30) List<@Valid @NotNull ItemInput> items) {}
 
@@ -48,9 +51,10 @@ public final class PrescriptionDtos {
 
     public record PdfLink(String url, long expiresInSeconds) {}
 
-    public record MedicineRequest(@NotBlank @Size(max = 200) String brandName, @Size(max = 200) String genericName,
-                                  @Size(max = 30) String form, @Size(max = 50) String strength,
-                                  @Size(max = 150) String manufacturer) {}
+    public record MedicineRequest(@NotBlank @Size(max = 200) @Printable String brandName,
+                                  @Size(max = 200) @Printable String genericName,
+                                  @Size(max = 30) @Printable String form, @Size(max = 50) @Printable String strength,
+                                  @Size(max = 150) @Printable String manufacturer) {}
 
     public record MedicineResponse(Long id, String brandName, String genericName, String form, String strength,
                                    boolean custom) {}

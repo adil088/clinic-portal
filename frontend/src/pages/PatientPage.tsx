@@ -3,9 +3,11 @@ import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client'
 import type { Page, PatientProfile, VisitSummary } from '../api/types'
+import { CheckedField } from '../components/CheckedField'
 import { BloodGroupField } from '../components/PatientFields'
-import { Alert, Field, Pager, QueryState } from '../components/ui'
+import { Alert, Pager, QueryState } from '../components/ui'
 import { formatDateTime, personLine, visitTypeLabel } from '../lib/format'
+import { rules } from '../lib/rules'
 
 export function PatientPage() {
   const { patientId = '' } = useParams()
@@ -85,8 +87,8 @@ function MedicalInfo({ patient }: { patient: PatientProfile }) {
         bloodGroup: draft.bloodGroup || null, abhaId: patient.abhaId,
       })
     }}>
-      <Field label="Allergies">{(p) => <textarea {...p} rows={2} maxLength={5000} autoFocus value={draft.allergies} onChange={(e) => setDraft({ ...draft, allergies: e.target.value })} />}</Field>
-      <Field label="Long-term conditions">{(p) => <textarea {...p} rows={2} maxLength={5000} value={draft.chronicNotes} onChange={(e) => setDraft({ ...draft, chronicNotes: e.target.value })} />}</Field>
+      <CheckedField label="Allergies" rule={rules.anyText(5000)} rows={2} autoFocus value={draft.allergies} onChange={(allergies) => setDraft({ ...draft, allergies })} />
+      <CheckedField label="Long-term conditions" rule={rules.anyText(5000)} rows={2} value={draft.chronicNotes} onChange={(chronicNotes) => setDraft({ ...draft, chronicNotes })} />
       <div className="narrow"><BloodGroupField value={draft.bloodGroup} onChange={(bloodGroup) => setDraft({ ...draft, bloodGroup })} /></div>
       {save.error && <Alert>{errorMessage(save.error)}</Alert>}
       <div className="actions">

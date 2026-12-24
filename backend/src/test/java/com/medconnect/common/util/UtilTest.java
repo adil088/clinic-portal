@@ -16,7 +16,7 @@ class UtilTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "12345", "1234567890", "+91987654321", "phone", "+0123456789"})
+    @ValueSource(strings = {"", "12345", "1234567890", "+91987654321", "phone", "+0123456789", "98765432101", "+44 7700 900123", "5876543210"})
     void invalidNumbersAreRejected(String input) {
         assertThatThrownBy(() -> PhoneUtil.normalize(input)).isInstanceOf(BusinessException.class);
     }
@@ -35,8 +35,7 @@ class UtilTest {
     }
 
     @Test
-    void foreignNumbersAndMasking() {
-        assertThat(PhoneUtil.normalize("+44 7700 900123")).isEqualTo("+447700900123");
+    void masking() {
         assertThat(PhoneUtil.mask("+919876543210")).isEqualTo("+91******3210");
     }
 

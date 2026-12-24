@@ -1,5 +1,6 @@
 import type { ItemInput, Timing, Visit, VisitDetails, VisitType } from '../api/types'
 import { isPrintable, NOT_PRINTABLE } from './format'
+import { problem, rules } from './rules'
 
 /** A master list entry (id set) or free text. */
 export interface Choice {
@@ -35,7 +36,6 @@ export interface VisitForm {
 }
 
 export const FREQUENCIES = ['1-0-1', '1-1-1', '1-0-0', '0-0-1', '0-1-0', '1-1-1-1', '½-0-½', 'SOS', 'STAT', 'WEEKLY']
-const FREQUENCY = /^([0-9½¼./]+(-[0-9½¼./]+){1,3}|SOS|OD|BD|TDS|QID|HS|STAT|WEEKLY)$/
 
 let nextKey = 1
 export const emptyItem = (): ItemForm => ({
@@ -96,43 +96,30 @@ export function fromVisit(v: Visit): VisitForm {
   }
 }
 
+const PRINTED = rules.printable(5000)
+
 /** An untouched row is ignored; a half-filled one is an error, never silently dropped. */
 export const isBlankItem = (i: ItemForm) =>
   !(i.medicine.text + i.dosage + i.frequency + i.timing + i.days + i.quantity + i.instructions).trim()
 
 /** Keys are field names, or "item-<key>-<field>". The limits match the server's. */
-export function validateVisit(f: VisitForm, today: string, savedFollowUp = ''): Record<string, string> {
+export function validateVisit(f: VisitForm, savedFollowUp = ''): Record<string, string> {
   const errors: Record<string, string> = {}
-  const range = (field: 'pulse' | 'tempF' | 'weightKg' | 'spo2', min: number, max: number, whole = false) => {
-    const value = f[field].trim()
-    if (!value) return
-    const n = Number(value)
-    if (!(n >= min && n <= max) || (whole && !Number.isInteger(n))) errors[field] = `Must be ${min} to ${max}`
-  }
-  if (f.bp.trim() && !/^\d{2,3}\/\d{2,3}$/.test(f.bp.trim())) errors.bp = 'Write it like 120/80'
-  range('pulse', 0, 400, true)
-  range('tempF', 70, 115)
-  range('weightKg', 0.2, 500)
-  range('spo2', 0, 100, true)
-  for (const field of ['chiefComplaint', 'advice'] as const) {
-    if (!isPrintable(f[field])) errors[field] = NOT_PRINTABLE
-  }
+  const add = (key: string, error: string | undefined) => { if (error) errors[key] = error }
+  add('bp', problem(rules.bloodPressure, f.bp))
+  for (const field of ['pulse', 'tempF', 'weightKg', 'spo2'] as const) add(field, problem(rules[field], f[field]))
+  for (const field of ['chiefComplaint', 'advice'] as const) add(field, problem(PRINTED, f[field]))
   if (f.diagnoses.some((d) => !isPrintable(d.text))) errors.diagnoses = NOT_PRINTABLE
-  if (f.followUpDate && f.followUpDate !== savedFollowUp && f.followUpDate < today) {
-    errors.followUpDate = 'Cannot be in the past'
-  }
+  add('followUpDate', problem(rules.followUp(savedFollowUp), f.followUpDate))
 
   for (const i of f.items.filter((item) => !isBlankItem(item))) {
-    const fail = (field: string, message: string) => (errors[`item-${i.key}-${field}`] = message)
-    const days = Number(i.days)
-    const quantity = Number(i.quantity)
-    if (!i.medicine.text.trim()) fail('medicine', 'Choose or type a medicine')
-    else if (!isPrintable(i.medicine.text)) fail('medicine', NOT_PRINTABLE)
-    if (!isPrintable(i.dosage)) fail('dosage', NOT_PRINTABLE)
-    if (!isPrintable(i.instructions)) fail('instructions', NOT_PRINTABLE)
-    if (!FREQUENCY.test(i.frequency.trim().toUpperCase())) fail('frequency', 'Like 1-0-1 or SOS')
-    if (!i.days.trim() || !Number.isInteger(days) || days < 1 || days > 365) fail('days', '1 to 365')
-    if (i.quantity.trim() && (!Number.isInteger(quantity) || quantity < 1 || quantity > 10000)) fail('quantity', '1 to 10000')
+    const key = (field: string) => `item-${i.key}-${field}`
+    add(key('medicine'), i.medicine.text.trim() ? problem(PRINTED, i.medicine.text) : 'Choose or type a medicine')
+    add(key('dosage'), problem(PRINTED, i.dosage))
+    add(key('instructions'), problem(PRINTED, i.instructions))
+    add(key('frequency'), i.frequency.trim() ? problem(rules.frequency, i.frequency) : 'Like 1-0-1 or SOS')
+    add(key('days'), i.days.trim() ? problem(rules.days, i.days) : 'Must be 1 to 365')
+    add(key('quantity'), problem(rules.quantity, i.quantity))
   }
   if (!f.chiefComplaint.trim() && !f.diagnoses.length && f.items.every(isBlankItem)) {
     errors.chiefComplaint = 'Add a complaint, a diagnosis or a medicine'

@@ -3,7 +3,9 @@ import { api, errorMessage } from '../api/client'
 import { signedOut, useSession } from '../api/session'
 import type { DoctorProfile } from '../api/types'
 import { DoctorFields, NewPasswordFields, readDoctor } from '../components/adminFields'
+import { CheckedField } from '../components/CheckedField'
 import { Alert, Field, QueryState } from '../components/ui'
+import { rules } from '../lib/rules'
 
 export function AccountPage() {
   const session = useSession()
@@ -91,9 +93,8 @@ function TwoStepSettings() {
       <h2>Two-step sign-in</h2>
       {left === undefined ? <QueryState query={status} /> : <p>{left === 1 ? '1 recovery code is' : `${left} recovery codes are`} left.</p>}
       <p className="muted">For a new phone or new recovery codes, set it up again. You will be signed out on all devices.</p>
-      <Field label="Current code" hint="From the authenticator app, or a recovery code">
-        {(p) => <input {...p} name="code" className="narrow" autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} required maxLength={40} />}
-      </Field>
+      <CheckedField label="Current code" hint="From the authenticator app, or a recovery code" inputClass="narrow" rule={rules.signInCode}
+        name="code" autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} required />
       {reset.error && <Alert>{errorMessage(reset.error)}</Alert>}
       <button type="submit" disabled={reset.isPending}>Set up again</button>
     </form>
@@ -115,7 +116,7 @@ function ChangePassword() {
       <h2>Change password</h2>
       <p className="muted">You will be signed out on all devices.</p>
       <div className="grid">
-        <Field label="Current password">{(p) => <input {...p} name="current" type="password" required autoComplete="current-password" />}</Field>
+        <Field label="Current password">{(p) => <input {...p} name="current" type="password" required maxLength={200} autoComplete="current-password" />}</Field>
         <NewPasswordFields />
       </div>
       {change.error && <Alert>{errorMessage(change.error)}</Alert>}

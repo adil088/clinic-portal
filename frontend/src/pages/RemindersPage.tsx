@@ -93,6 +93,12 @@ export function RemindersPage() {
   )
 }
 
+function timeProblem(time: string) {
+  const at = new Date(time).getTime()
+  if (!(at > Date.now())) return 'Choose a time in the future'
+  return at > Date.now() + 730 * 24 * 3600_000 ? 'Must be within two years' : undefined
+}
+
 function ReminderRow({ reminder: r, isDoctor }: { reminder: Reminder; isDoctor: boolean }) {
   const queryClient = useQueryClient()
   const [mode, setMode] = useState<'view' | 'time' | 'cancel'>('view')
@@ -109,12 +115,9 @@ function ReminderRow({ reminder: r, isDoctor }: { reminder: Reminder; isDoctor: 
 
   function saveTime(e: FormEvent) {
     e.preventDefault()
-    const at = new Date(time)
-    if (!(at.getTime() > Date.now())) {
-      setTimeError('Choose a time in the future')
-      return
-    }
-    change.mutate({ action: 'RESCHEDULE', scheduledAt: at.toISOString() })
+    const problem = timeProblem(time)
+    setTimeError(problem)
+    if (!problem) change.mutate({ action: 'RESCHEDULE', scheduledAt: new Date(time).toISOString() })
   }
 
   return (
@@ -142,7 +145,7 @@ function ReminderRow({ reminder: r, isDoctor }: { reminder: Reminder; isDoctor: 
       {mode === 'time' && (
         <form className="below" onSubmit={saveTime} noValidate>
           <Field label="Send at" error={timeError} hint={`The message still names ${formatDay(r.dueDate)} as the due date`}>
-            {(p) => <input {...p} type="datetime-local" className="narrow" autoFocus value={time} onChange={(e) => setTime(e.target.value)} />}
+            {(p) => <input {...p} type="datetime-local" className="narrow" autoFocus value={time} onChange={(e) => { setTime(e.target.value); setTimeError(e.target.value > '1900' ? timeProblem(e.target.value) : undefined) }} />}
           </Field>
           <div className="actions">
             <button type="submit" disabled={change.isPending}>Save time</button>

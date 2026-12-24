@@ -8,6 +8,7 @@ import { BloodGroupField, PatientFields } from '../components/PatientFields'
 import { Alert } from '../components/ui'
 import { indianMobile } from '../lib/format'
 import { usePatientForm } from '../lib/patientForm'
+import { accept, problem, rules } from '../lib/rules'
 
 export function NewPatientPage() {
   const navigate = useNavigate()
@@ -17,7 +18,7 @@ export function NewPatientPage() {
   const searchedPhone = indianMobile(searched)
   const { fields, check } = usePatientForm({
     phone: searchedPhone ?? '',
-    fullName: searchedPhone || /^[+\d\s()-]*$/.test(searched) ? '' : searched,
+    fullName: searchedPhone || !/\D/.test(searched) || problem(rules.personName, searched) || accept(rules.personName, '', searched).note ? '' : searched,
     gender: '',
     dateOfBirth: '',
   })

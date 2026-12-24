@@ -54,6 +54,8 @@ input, select, textarea { width: 100%; font: inherit; color: inherit; background
 input, select { height: 2.75rem; }
 textarea { resize: vertical; }
 [aria-invalid='true'] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+.prefixed { display: flex; align-items: center; gap: .5rem; }
+.prefixed span { color: var(--muted); }
 .field-error { color: var(--danger); font-size: .85rem; margin-top: .2rem; }
 .hint { color: var(--muted); font-size: .85rem; margin-top: .2rem; }
 .narrow { max-width: 14rem; }

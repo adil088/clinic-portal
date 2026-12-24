@@ -1,19 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ClinicDetails, DoctorDetails } from '../api/types'
 import { suggestPassword, texts } from '../lib/forms'
-import { Field, PrintableInput } from './ui'
-
-/** What the server accepts, checked by the browser before sending. */
-export const PASSWORD_RULE = { required: true, pattern: '[ -~]{10,64}', title: '10 to 64 characters, English letters, digits and symbols' }
+import { rules } from '../lib/rules'
+import { CheckedField } from './CheckedField'
+import { Field } from './ui'
 
 /** The first password of someone else, so it is readable: the admin has to pass it on. */
 export function FirstPassword() {
   const [value, setValue] = useState('')
   return (
     <>
-      <Field label="First password" hint="At least 10 characters. Give it to them; they can change it under their name at the top.">
-        {(p) => <input {...p} {...PASSWORD_RULE} name="password" type="text" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} />}
-      </Field>
+      <CheckedField label="First password" hint="At least 10 characters. Give it to them; they can change it under their name at the top."
+        rule={rules.newPassword} required name="password" autoComplete="off" spellCheck={false} value={value} onChange={setValue} />
       <div className="field"><button type="button" className="link" onClick={() => setValue(suggestPassword())}>Suggest a password</button></div>
     </>
   )
@@ -24,14 +22,13 @@ export function NewPasswordFields() {
   const [value, setValue] = useState('')
   const [repeat, setRepeat] = useState('')
   const repeatRef = useRef<HTMLInputElement>(null)
-  const problem = value === repeat ? '' : 'The two new passwords differ'
-  useEffect(() => repeatRef.current?.setCustomValidity(problem), [problem])
+  const different = value === repeat ? '' : 'The two new passwords differ'
+  useEffect(() => repeatRef.current?.setCustomValidity(different), [different])
   return (
     <>
-      <Field label="New password" hint="At least 10 characters">
-        {(p) => <input {...p} {...PASSWORD_RULE} name="new" type="password" autoComplete="new-password" value={value} onChange={(e) => setValue(e.target.value)} />}
-      </Field>
-      <Field label="Repeat new password" error={repeat.length >= value.length && problem ? problem : undefined}>
+      <CheckedField label="New password" hint="At least 10 characters" rule={rules.newPassword}
+        required name="new" type="password" autoComplete="new-password" value={value} onChange={setValue} />
+      <Field label="Repeat new password" error={repeat && !value.startsWith(repeat) ? different : undefined}>
         {(p) => <input {...p} ref={repeatRef} type="password" required autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} />}
       </Field>
     </>
@@ -41,7 +38,7 @@ export function NewPasswordFields() {
 export function ClinicFields({ clinic }: { clinic?: ClinicDetails }) {
   return (
     <div className="grid">
-      <Field label="Clinic name">{(p) => <PrintableInput {...p} name="name" required maxLength={200} defaultValue={clinic?.name} />}</Field>
+      <CheckedField label="Clinic name" rule={rules.printable(200)} name="name" required defaultValue={clinic?.name} />
       <Field label="Type">
         {(p) => (
           <select {...p} name="type" defaultValue={clinic?.type ?? 'CLINIC'}>
@@ -50,13 +47,13 @@ export function ClinicFields({ clinic }: { clinic?: ClinicDetails }) {
           </select>
         )}
       </Field>
-      <Field label="Clinic phone" hint="Mobile, or landline with its area code">{(p) => <input {...p} name="phone" type="tel" maxLength={20} defaultValue={clinic?.phone ?? ''} />}</Field>
-      <Field label="Clinic email">{(p) => <input {...p} name="email" type="email" maxLength={150} defaultValue={clinic?.email ?? ''} />}</Field>
-      <Field label="Registration number">{(p) => <PrintableInput {...p} name="registrationNo" maxLength={100} defaultValue={clinic?.registrationNo ?? ''} />}</Field>
-      <Field label="Address">{(p) => <PrintableInput {...p} name="addressLine" maxLength={300} defaultValue={clinic?.addressLine ?? ''} />}</Field>
-      <Field label="City">{(p) => <PrintableInput {...p} name="city" maxLength={100} defaultValue={clinic?.city ?? ''} />}</Field>
-      <Field label="State">{(p) => <PrintableInput {...p} name="state" maxLength={100} defaultValue={clinic?.state ?? ''} />}</Field>
-      <Field label="PIN code">{(p) => <PrintableInput {...p} name="pincode" inputMode="numeric" maxLength={10} defaultValue={clinic?.pincode ?? ''} />}</Field>
+      <CheckedField label="Clinic phone" hint="Mobile, or landline with its area code" rule={rules.contact} name="phone" type="tel" defaultValue={clinic?.phone} />
+      <CheckedField label="Clinic email" rule={rules.email} name="email" type="email" defaultValue={clinic?.email} />
+      <CheckedField label="Registration number" rule={rules.registrationNo(100)} name="registrationNo" defaultValue={clinic?.registrationNo} />
+      <CheckedField label="Address" rule={rules.printable(300)} name="addressLine" defaultValue={clinic?.addressLine} />
+      <CheckedField label="City" rule={rules.placeName} name="city" defaultValue={clinic?.city} />
+      <CheckedField label="State" rule={rules.placeName} name="state" defaultValue={clinic?.state} />
+      <CheckedField label="PIN code" rule={rules.pincode} name="pincode" defaultValue={clinic?.pincode} />
     </div>
   )
 }
@@ -72,14 +69,11 @@ export function readClinic(form: FormData, timezone: string | null): ClinicDetai
 export function DoctorFields({ doctor }: { doctor?: DoctorDetails }) {
   return (
     <div className="grid">
-      <Field label="Medical registration number" hint="Printed on every prescription">
-        {(p) => <PrintableInput {...p} name="registrationNo" required maxLength={50} defaultValue={doctor?.registrationNo} />}
-      </Field>
-      <Field label="Qualification">{(p) => <PrintableInput {...p} name="qualification" maxLength={200} placeholder="MBBS, MD" defaultValue={doctor?.qualification ?? ''} />}</Field>
-      <Field label="Specialization">{(p) => <PrintableInput {...p} name="specialization" maxLength={100} defaultValue={doctor?.specialization ?? ''} />}</Field>
-      <Field label="Consultation fee (₹)" hint="Used in reports">
-        {(p) => <input {...p} name="consultationFee" type="number" min={0} max={99999999} step="0.01" defaultValue={doctor?.consultationFee ?? ''} />}
-      </Field>
+      <CheckedField label="Medical registration number" hint="Printed on every prescription" rule={rules.registrationNo(50)}
+        name="registrationNo" required defaultValue={doctor?.registrationNo} />
+      <CheckedField label="Qualification" rule={rules.printable(200)} name="qualification" placeholder="MBBS, MD" defaultValue={doctor?.qualification} />
+      <CheckedField label="Specialization" rule={rules.printable(100)} name="specialization" defaultValue={doctor?.specialization} />
+      <CheckedField label="Consultation fee (₹)" hint="Used in reports" rule={rules.fee} name="consultationFee" defaultValue={doctor?.consultationFee} />
     </div>
   )
 }

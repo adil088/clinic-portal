@@ -4,15 +4,22 @@ import com.medconnect.auth.dto.ValidPassword;
 import com.medconnect.auth.entity.AppUser;
 import com.medconnect.auth.entity.Role;
 import com.medconnect.auth.entity.UserStatus;
+import com.medconnect.common.validation.Checks.EmailAddress;
+import com.medconnect.common.validation.Checks.PersonName;
+import com.medconnect.common.validation.Checks.Phone;
+import com.medconnect.common.validation.Checks.Pincode;
+import com.medconnect.common.validation.Checks.PlaceName;
+import com.medconnect.common.validation.Checks.Printable;
+import com.medconnect.common.validation.Checks.RegistrationNumber;
 import com.medconnect.tenant.entity.Clinic;
 import com.medconnect.tenant.entity.ClinicSetting;
 import com.medconnect.tenant.entity.ClinicStatus;
 import com.medconnect.tenant.entity.ClinicType;
 import com.medconnect.tenant.entity.Plan;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -27,15 +34,16 @@ import java.util.UUID;
 public final class TenantDtos {
     private TenantDtos() {}
 
-    public record ClinicDetails(@NotBlank @Size(max = 200) String name, @NotNull ClinicType type,
-                                @Size(max = 100) String registrationNo, String phone,
-                                @Email @Size(max = 150) String email, @Size(max = 300) String addressLine,
-                                @Size(max = 100) String city, @Size(max = 100) String state,
-                                @Size(max = 10) String pincode, String timezone) {}
+    public record ClinicDetails(@NotBlank @Size(max = 200) @Printable String name, @NotNull ClinicType type,
+                                @Size(max = 100) @RegistrationNumber String registrationNo,
+                                @Size(max = 20) @Phone(landline = true) String phone,
+                                @EmailAddress @Size(max = 150) String email, @Size(max = 300) @Printable String addressLine,
+                                @Size(max = 100) @PlaceName String city, @Size(max = 100) @PlaceName String state,
+                                @Pincode String pincode, String timezone) {}
 
-    public record AdminDetails(@NotBlank @Size(max = 150) String fullName,
-                               @NotBlank @Email @Size(max = 150) String email,
-                               String phone, @NotBlank @ValidPassword String password) {}
+    public record AdminDetails(@NotBlank @Size(max = 150) @PersonName String fullName,
+                               @NotBlank @EmailAddress @Size(max = 150) String email,
+                               @Size(max = 20) @Phone String phone, @NotBlank @ValidPassword String password) {}
 
     public record OnboardClinicRequest(@NotNull @Valid ClinicDetails clinic, @NotNull @Valid AdminDetails admin,
                                        Plan plan) {}
@@ -68,13 +76,14 @@ public final class TenantDtos {
         }
     }
 
-    public record DoctorDetails(@NotBlank @Size(max = 50) String registrationNo,
-                                @Size(max = 100) String specialization, @Size(max = 200) String qualification,
-                                @DecimalMin("0") @Digits(integer = 8, fraction = 2) BigDecimal consultationFee) {}
+    public record DoctorDetails(@NotBlank @Size(max = 50) @RegistrationNumber String registrationNo,
+                                @Size(max = 100) @Printable String specialization, @Size(max = 200) @Printable String qualification,
+                                @DecimalMin("0") @DecimalMax("100000") @Digits(integer = 6, fraction = 2) BigDecimal consultationFee) {}
 
     /** doctor is required when role is DOCTOR. */
-    public record CreateUserRequest(@NotBlank @Size(max = 150) String fullName,
-                                    @NotBlank @Email @Size(max = 150) String email, String phone,
+    public record CreateUserRequest(@NotBlank @Size(max = 150) @PersonName String fullName,
+                                    @NotBlank @EmailAddress @Size(max = 150) String email,
+                                    @Size(max = 20) @Phone String phone,
                                     @NotBlank @ValidPassword String password, @NotNull Role role,
                                     @Valid DoctorDetails doctor) {}
 

@@ -1,11 +1,13 @@
 package com.medconnect.patient.dto;
 
+import com.medconnect.common.validation.Checks.BirthDate;
+import com.medconnect.common.validation.Checks.PersonName;
+import com.medconnect.common.validation.Checks.Phone;
 import com.medconnect.notification.Channel;
 import com.medconnect.patient.entity.ClinicPatient;
 import com.medconnect.patient.entity.Gender;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -19,19 +21,20 @@ public final class PatientDtos {
     private PatientDtos() {}
 
     /** Either id of an existing patient of the clinic, or phone + fullName to find or register one. */
-    public record PatientInput(UUID id, @Size(max = 20) String phone, @Size(max = 150) String fullName,
-                               Gender gender, @PastOrPresent LocalDate dateOfBirth,
+    public record PatientInput(UUID id, @Size(max = 20) @Phone String phone,
+                               @Size(max = 150) @PersonName String fullName,
+                               Gender gender, @BirthDate LocalDate dateOfBirth,
                                @Pattern(regexp = BLOOD_GROUP, message = "must be like O+ or AB-") String bloodGroup,
                                Boolean whatsappConsent) {}
 
     /** Only what reception may see and change; the rest is in MedicalInfoRequest. */
-    public record UpdatePatientRequest(@NotBlank @Size(max = 20) String phone,
-                                       @NotBlank @Size(max = 150) String fullName, Gender gender,
-                                       @PastOrPresent LocalDate dateOfBirth) {}
+    public record UpdatePatientRequest(@NotBlank @Size(max = 20) @Phone String phone,
+                                       @NotBlank @Size(max = 150) @PersonName String fullName, Gender gender,
+                                       @BirthDate LocalDate dateOfBirth) {}
 
     public record MedicalInfoRequest(@Size(max = 5000) String allergies, @Size(max = 5000) String chronicNotes,
                                      @Pattern(regexp = BLOOD_GROUP, message = "must be like O+ or AB-") String bloodGroup,
-                                     @Size(max = 20) String abhaId) {}
+                                     @Pattern(regexp = "(\\d{2}-?\\d{4}-?\\d{4}-?\\d{4})?", message = "must be 14 digits") String abhaId) {}
 
     public record ConsentRequest(@NotNull Channel channel, @NotNull Boolean granted) {}
 

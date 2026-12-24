@@ -1,5 +1,6 @@
 package com.medconnect.visit.dto;
 
+import com.medconnect.common.validation.Checks.Printable;
 import com.medconnect.patient.dto.PatientDtos.PatientInput;
 import com.medconnect.prescription.dto.PrescriptionDtos.PrescriptionInput;
 import com.medconnect.prescription.dto.PrescriptionDtos.PrescriptionResponse;
@@ -22,26 +23,26 @@ public final class VisitDtos {
     private VisitDtos() {}
 
     /** diseaseId from the master list, or freeText. */
-    public record DiagnosisInput(Long diseaseId, @Size(max = 300) String freeText, boolean primary) {}
+    public record DiagnosisInput(Long diseaseId, @Size(max = 300) @Printable String freeText, boolean primary) {}
 
     /** The part of a visit the doctor can also change later. */
     public record VisitDetails(@NotNull VisitType visitType,
-                               @Size(max = 5000) String chiefComplaint,
+                               @Size(max = 5000) @Printable String chiefComplaint,
                                @Size(max = 5000) String symptoms,
                                @Valid Vitals vitals,
                                @Size(max = 20000) String clinicalNotes,
-                               @Size(max = 5000) String advice,
+                               @Size(max = 5000) @Printable String advice,
                                LocalDate followUpDate,
                                @Size(max = 20) List<@Valid @NotNull DiagnosisInput> diagnoses,
                                @Valid PrescriptionInput prescription) {}
 
     public record CreateVisitRequest(@NotNull @Valid PatientInput patient, UUID parentVisitId,
                                      @NotNull VisitType visitType,
-                                     @Size(max = 5000) String chiefComplaint,
+                                     @Size(max = 5000) @Printable String chiefComplaint,
                                      @Size(max = 5000) String symptoms,
                                      @Valid Vitals vitals,
                                      @Size(max = 20000) String clinicalNotes,
-                                     @Size(max = 5000) String advice,
+                                     @Size(max = 5000) @Printable String advice,
                                      LocalDate followUpDate,
                                      @Size(max = 20) List<@Valid @NotNull DiagnosisInput> diagnoses,
                                      @Valid PrescriptionInput prescription) {

@@ -6,6 +6,7 @@ import { useSession } from '../api/session'
 import type { PatientDetails, PatientSummary } from '../api/types'
 import { PatientFields } from '../components/PatientFields'
 import { Alert, QueryState } from '../components/ui'
+import { indianMobile } from '../lib/format'
 import { usePatientForm } from '../lib/patientForm'
 
 export function CorrectPatientPage() {
@@ -28,7 +29,7 @@ function CorrectionForm({ patient }: { patient: PatientSummary }) {
   const queryClient = useQueryClient()
   const session = useSession()
   const { fields, check } = usePatientForm({
-    phone: patient.phone, fullName: patient.fullName, gender: patient.gender ?? '', dateOfBirth: patient.dateOfBirth ?? '',
+    phone: indianMobile(patient.phone) ?? patient.phone, fullName: patient.fullName, gender: patient.gender ?? '', dateOfBirth: patient.dateOfBirth ?? '',
   })
   const back = session.status === 'signedIn' && session.user.role === 'DOCTOR' ? `/patients/${patient.id}` : '/'
 

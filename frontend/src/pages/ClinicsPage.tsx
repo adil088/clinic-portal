@@ -3,9 +3,11 @@ import { useState } from 'react'
 import { api, errorMessage } from '../api/client'
 import type { Clinic, Page, Plan } from '../api/types'
 import { ClinicFields, FirstPassword, readClinic } from '../components/adminFields'
+import { CheckedField } from '../components/CheckedField'
 import { Alert, ConfirmAction, Field, Pager, QueryState } from '../components/ui'
 import { formatDate } from '../lib/format'
 import { texts } from '../lib/forms'
+import { rules } from '../lib/rules'
 
 export function ClinicsPage() {
   const [adding, setAdding] = useState(false)
@@ -83,7 +85,7 @@ function ResetTwoStep({ clinic }: { clinic: Clinic }) {
   return (
     <form className="below" onSubmit={(e) => { e.preventDefault(); reset.mutate(String(new FormData(e.currentTarget).get('email')).trim()) }}>
       <p>Only needed when the recovery codes are lost too. Until the new phone is set up, the password alone is enough, so first call the admin on a number you know to make sure it is really them.</p>
-      <Field label="Email of the clinic admin">{(p) => <input {...p} name="email" type="email" required maxLength={150} autoComplete="off" autoFocus />}</Field>
+      <CheckedField label="Email of the clinic admin" rule={rules.email} name="email" type="email" required autoComplete="off" autoFocus />
       {reset.error && <Alert>{errorMessage(reset.error)}</Alert>}
       <div className="actions">
         <button type="submit" disabled={reset.isPending}>Reset two-step sign-in</button>
@@ -128,9 +130,9 @@ function AddClinic({ onClose }: { onClose: (added: { clinic: string; email: stri
       <section className="card">
         <h2>Clinic admin</h2>
         <div className="grid">
-          <Field label="Admin name">{(p) => <input {...p} name="adminName" required maxLength={150} autoComplete="off" />}</Field>
-          <Field label="Admin email" hint="Used to sign in">{(p) => <input {...p} name="adminEmail" type="email" required maxLength={150} autoComplete="off" />}</Field>
-          <Field label="Admin phone">{(p) => <input {...p} name="adminPhone" type="tel" maxLength={20} autoComplete="off" />}</Field>
+          <CheckedField label="Admin name" rule={rules.personName} name="adminName" required autoComplete="off" />
+          <CheckedField label="Admin email" hint="Used to sign in" rule={rules.email} name="adminEmail" type="email" required autoComplete="off" />
+          <CheckedField label="Admin phone" rule={rules.mobile} prefix="+91" name="adminPhone" type="tel" autoComplete="off" />
         </div>
         <FirstPassword />
       </section>

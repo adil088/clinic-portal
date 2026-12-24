@@ -148,9 +148,11 @@ public class VisitService {
 
     private void apply(Visit visit, VisitDetails d) {
         // an unchanged date may be in the past by the time the visit is edited
-        if (d.followUpDate() != null && !d.followUpDate().equals(visit.getFollowUpDate())
-                && d.followUpDate().isBefore(today())) {
-            throw BusinessException.badRequest("Follow-up date cannot be in the past");
+        if (d.followUpDate() != null && !d.followUpDate().equals(visit.getFollowUpDate())) {
+            if (d.followUpDate().isBefore(today())) throw BusinessException.badRequest("Follow-up date cannot be in the past");
+            if (d.followUpDate().isAfter(today().plusYears(2))) {
+                throw BusinessException.badRequest("Follow-up date must be within two years");
+            }
         }
         visit.setVisitType(d.visitType());
         visit.setChiefComplaint(d.chiefComplaint());

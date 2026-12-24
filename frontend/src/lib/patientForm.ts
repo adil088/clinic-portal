@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Gender, PatientDetails } from '../api/types'
-import { indianMobile, isPrintable, NOT_PRINTABLE, today } from './format'
+import { indianMobile } from './format'
+import { problem, rules } from './rules'
 
 export interface PatientForm {
   phone: string
@@ -13,14 +14,14 @@ export type PatientErrors = Partial<Record<keyof PatientForm, string>>
 
 /** `details` is what the server needs, or null if there are errors. */
 export function readPatient(form: PatientForm): { details: PatientDetails | null; errors: PatientErrors } {
-  const phone = indianMobile(form.phone)
+  const phone = indianMobile(form.phone) ?? form.phone.trim()
   const fullName = form.fullName.trim()
   const errors: PatientErrors = {}
-  if (!phone) errors.phone = 'Enter a 10-digit mobile number'
-  if (!fullName) errors.fullName = 'Enter the name'
-  else if (!isPrintable(fullName)) errors.fullName = NOT_PRINTABLE
-  if (form.dateOfBirth > today()) errors.dateOfBirth = 'Cannot be in the future'
-  if (!phone || Object.keys(errors).length) return { details: null, errors }
+  const add = (field: keyof PatientErrors, error: string | undefined) => { if (error) errors[field] = error }
+  add('phone', phone ? problem(rules.mobile, phone) : 'Enter a 10-digit mobile number')
+  add('fullName', fullName ? problem(rules.personName, fullName) : 'Enter the name')
+  add('dateOfBirth', problem(rules.birthDate, form.dateOfBirth))
+  if (Object.keys(errors).length) return { details: null, errors }
   return { details: { phone, fullName, gender: form.gender || null, dateOfBirth: form.dateOfBirth || null }, errors }
 }
 
