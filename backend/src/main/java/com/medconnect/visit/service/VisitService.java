@@ -64,9 +64,19 @@ public class VisitService {
     public VisitSavedResponse create(CreateVisitRequest req) {
         Doctor doctor = doctorService.current();
         ClinicPatient link = patientService.resolve(req.patient());
+        if (req.requestId() != null) {
+            Visit saved = visits.findByDoctorIdAndRequestId(doctor.getId(), req.requestId()).orElse(null);
+            if (saved != null) {
+                if (!saved.getPatient().getId().equals(link.getPatient().getId())) {
+                    throw BusinessException.badRequest("This request id belongs to another patient's visit");
+                }
+                return update(saved.getId(), req.details());
+            }
+        }
         Instant now = clock.instant();
 
         Visit visit = new Visit();
+        visit.setRequestId(req.requestId());
         visit.setClinicId(TenantContext.requireClinicId());
         visit.setPatient(link.getPatient());
         visit.setDoctor(doctor);

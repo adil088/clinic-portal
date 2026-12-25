@@ -17,6 +17,12 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
     @Query("update RefreshToken t set t.revokedAt = :now where t.id = :id and t.revokedAt is null")
     int revoke(UUID id, Instant now);
 
+    /** Used after :since, and the login was not ended meanwhile: then no token of the family would be left. */
+    @Query("""
+            select count(t) > 0 from RefreshToken t where t.id = :id and t.revokedAt > :since
+            and exists (select 1 from RefreshToken next where next.familyId = t.familyId and next.revokedAt is null)""")
+    boolean wasJustUsed(UUID id, Instant since);
+
     @Modifying
     @Query("update RefreshToken t set t.revokedAt = :now where t.familyId = :familyId and t.revokedAt is null")
     void revokeFamily(UUID familyId, Instant now);

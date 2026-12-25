@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.UUID;
@@ -34,6 +35,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class AuthService {
+    private static final Duration LOST_ANSWER_GRACE = Duration.ofSeconds(30);
+
     private final ClinicSettingService settingService;
     private final AppUserRepository users;
     private final RefreshTokenRepository refreshTokens;
@@ -110,14 +113,18 @@ public class AuthService {
         return issueTokens(user, UUID.randomUUID());
     }
 
-    /** Each refresh token works once. Seeing a used one again means it was stolen, so the whole login is revoked. */
+    /**
+     * Each refresh token works once. Seeing a used one again later means it was stolen, so the whole login is revoked.
+     * Right away it only means that the answer got lost, e.g. by a reload or a bad connection.
+     */
     @Transactional(noRollbackFor = BusinessException.class)
     public TokenResponse refresh(String token) {
         var invalid = new BusinessException(ErrorCode.UNAUTHORIZED, "Session expired; sign in again");
         Instant now = Instant.now();
         RefreshToken stored = refreshTokens.findByTokenHash(TokenHasher.sha256(token)).orElseThrow(() -> invalid);
         if (stored.getExpiresAt().isBefore(now)) throw invalid;
-        if (refreshTokens.revoke(stored.getId(), now) == 0) {
+        if (refreshTokens.revoke(stored.getId(), now) == 0
+                && !refreshTokens.wasJustUsed(stored.getId(), now.minus(LOST_ANSWER_GRACE))) {
             refreshTokens.revokeFamily(stored.getFamilyId(), now);
             throw invalid;
         }

@@ -164,6 +164,19 @@ test('stays signed in after a reload and in a second tab, and signs out everywhe
   await expect(page.getByLabel('Email')).toBeVisible()
 })
 
+test('a lost answer while renewing the session does not sign out', async ({ page, request }) => {
+  const { doctor } = await newClinic(request)
+  await signIn(page, doctor)
+  await page.route('**/api/v1/auth/refresh', async (route) => {
+    await route.fetch()
+    await route.abort()
+  }, { times: 1 })
+  await page.reload()
+  await expect(page.getByText('Cannot reach the server')).toBeVisible()
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByRole('heading', { name: 'Patients' })).toBeVisible()
+})
+
 test('only the same person comes back to the page that was open', async ({ page, request }) => {
   const { doctor, desk } = await newClinic(request)
   const enter = async (email: string) => {
@@ -215,6 +228,30 @@ test('an unsaved visit is protected, and failures keep the text', async ({ page,
   await medicine.getByLabel('Days').fill('3')
   await page.getByRole('button', { name: 'Save visit' }).click()
   await expect(page.getByText('was not sent by email')).toBeVisible()
+})
+
+test('saving again after a lost answer records the visit once', async ({ page, request }) => {
+  const { doctor } = await newClinic(request)
+  await signIn(page, doctor)
+  const phone = newPhone()
+  await register(page, phone, 'Ravi Kumar', false)
+  await page.getByRole('link', { name: 'New visit' }).click()
+  await page.getByLabel('Complaint').fill('Fever')
+  let lost = false
+  await page.route('**/api/v1/visits', async (route) => {
+    if (lost) return route.continue()
+    lost = true
+    await route.fetch()
+    await route.abort()
+  })
+  await page.getByRole('button', { name: 'Save visit' }).click()
+  await expect(page.getByText('Cannot reach the server')).toBeVisible()
+  await page.getByLabel('Complaint').fill('Fever and cough')
+  await page.getByRole('button', { name: 'Save visit' }).click()
+  await expect(page.getByText('Visit saved')).toBeVisible()
+  await page.getByRole('link', { name: 'Patient', exact: true }).click()
+  await expect(page.getByText('Fever and cough')).toHaveCount(1)
+  await expect(page.getByText('Fever', { exact: true })).toHaveCount(0)
 })
 
 test('fields refuse wrong input while typing', async ({ page, request }, info) => {

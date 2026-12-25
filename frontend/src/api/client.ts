@@ -56,7 +56,7 @@ async function readFile(response: Response): Promise<Blob> {
 const send = async <T>(method: string, path: string, body?: unknown) => readJson<T>(await fetchApi(method, path, body))
 
 /**
- * A refresh token works once, and using it twice ends the session. So refreshing is serialised, across
+ * A refresh token works once; using it again more than a few seconds later ends the session. So refreshing is serialised, across
  * tabs too, and whoever waited first checks whether the work is already done.
  */
 let queue: Promise<unknown> = Promise.resolve()

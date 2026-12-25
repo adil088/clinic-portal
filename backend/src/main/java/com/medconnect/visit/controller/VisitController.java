@@ -2,6 +2,7 @@ package com.medconnect.visit.controller;
 
 import com.medconnect.common.dto.ApiResponse;
 import com.medconnect.common.dto.PageResponse;
+import com.medconnect.common.util.SearchUtil;
 import com.medconnect.visit.dto.VisitDtos.CreateVisitRequest;
 import com.medconnect.visit.dto.VisitDtos.DiseaseResponse;
 import com.medconnect.visit.dto.VisitDtos.VisitDetails;
@@ -64,6 +65,6 @@ public class VisitController {
 
     @GetMapping("/diseases/search")
     ApiResponse<List<DiseaseResponse>> searchDiseases(@RequestParam String q) {
-        return ApiResponse.ok(diseaseService.search(q));
+        return ApiResponse.ok(diseaseService.search(SearchUtil.shorten(q)));
     }
 }

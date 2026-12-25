@@ -20,6 +20,8 @@ public interface VisitRepository extends JpaRepository<Visit, UUID> {
     @Query("select v from Visit v where v.id = :id and v.clinicId = :clinicId")
     Optional<Visit> lock(UUID id, UUID clinicId);
 
+    Optional<Visit> findByDoctorIdAndRequestId(UUID doctorId, UUID requestId);
+
     Page<Visit> findByClinicIdAndPatientIdOrderByVisitDateDesc(UUID clinicId, UUID patientId, Pageable pageable);
 
     boolean existsByClinicIdAndPatientIdAndDoctorIdAndStatusAndVisitDateAfter(
