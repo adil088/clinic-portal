@@ -198,7 +198,7 @@ cancelled.
   address, if one is entered under **Clinic**; the portal itself does not read them.
 - A patient who wants no more emails tells the clinic: open the patient, **Turn off**.
 - Doctors can use **Change time** and **Cancel reminder**. Receptionists can only look.
-- The **Show** list also has confirmed, undelivered and cancelled reminders.
+- The **Show** list also has sent, undelivered and cancelled reminders.
 
 ## Step 9: Reports
 
@@ -237,4 +237,5 @@ cancelled.
 - [`backend/README.md`](backend/README.md): server, tests, how it is built
 - [`frontend/README.md`](frontend/README.md): portal, tests
 - [`deploy/README.md`](deploy/README.md): hosting on AWS Mumbai
+- [Functional test cases](<docs/Clinic Portal - Functional Test Cases.md>)
 - [Architecture document](<docs/Clinic Portal - Architecture (HLD and LLD).md>)
