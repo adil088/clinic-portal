@@ -220,8 +220,14 @@ test('an unsaved visit is protected, and failures keep the text', async ({ page,
 test('fields refuse wrong input while typing', async ({ page, request }, info) => {
   const { desk } = await newClinic(request)
   await signIn(page, desk)
+  await page.getByLabel('Search by name or phone').fill('Nobody Here')
+  await expect(page.getByText('No patient of this clinic matches')).toBeVisible()
+  // clicked before the new search has started: the form gets what is in the box, not the search before
+  await page.getByLabel('Search by name or phone').fill('9876500123')
   await page.getByRole('link', { name: 'Register patient' }).click()
   const phone = page.getByLabel('Mobile number')
+  await expect(phone).toHaveValue('9876500123')
+  await phone.fill('')
   await phone.pressSequentially('5')
   await expect(page.getByText('starts with 6, 7, 8 or 9')).toBeVisible()
   await phone.fill('')
