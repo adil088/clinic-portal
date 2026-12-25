@@ -37,7 +37,7 @@ export function PatientSearchPage() {
 
   return (
     <>
-      <PageHead title="Patients" actions={<Link className="button" to="/patients/new" state={{ query: term }}><UserRoundPlus />Register patient</Link>}>
+      <PageHead title="Patients" actions={<Link className="button" to="/patients/new" state={{ query: text.trim() }}><UserRoundPlus />Register patient</Link>}>
         <p className="muted">Search first, so that nobody is registered twice.</p>
       </PageHead>
       {notice && <Alert kind="success">{notice}</Alert>}
