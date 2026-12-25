@@ -17,6 +17,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -96,7 +97,17 @@ class SecurityIT extends IntegrationTestBase {
         assertThat(upload(clinic, png(400, 150))).isEqualTo(200);
         assertThat(upload(clinic, png(2001, 10))).as("too large once unpacked").isEqualTo(400);
         assertThat(upload(clinic, new byte[]{(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10, 0})).as("damaged").isEqualTo(400);
+        byte[] whole = png(400, 150);
+        assertThat(upload(clinic, Arrays.copyOf(whole, whole.length / 2))).as("cut off").isEqualTo(400);
         assertThat(upload(clinic, "<svg/>".getBytes())).isEqualTo(400);
+    }
+
+    @Test
+    void textWithAZeroCharacterIsRefused() {
+        TestClinic clinic = newClinic();
+        var visit = new java.util.HashMap<>(visit(patient(newPhone(), "Xaver", true), List.of(medicine("Dolo", 3))));
+        visit.put("clinicalNotes", "a\u0000b");
+        assertThat(post("/api/v1/visits", clinic.doctor(), visit).status()).isEqualTo(400);
     }
 
     private int upload(TestClinic clinic, byte[] image) throws Exception {

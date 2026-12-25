@@ -129,6 +129,7 @@ export interface VisitDetails {
 
 export interface CreateVisit extends VisitDetails {
   patient: { id: string }
+  requestId?: string
 }
 
 export interface VisitSaved {

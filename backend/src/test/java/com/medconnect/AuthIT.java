@@ -22,8 +22,21 @@ class AuthIT extends IntegrationTestBase {
         String first = login(clinic.doctorEmail(), PASSWORD).data().path("refreshToken").asText();
         JsonNode rotated = refresh(first).data();
         assertThat(get("/api/v1/doctors/me", rotated.path("accessToken").asText()).status()).isEqualTo(200);
+        jdbc.update("UPDATE refresh_token SET revoked_at = revoked_at - interval '31 seconds' WHERE user_id = "
+                + "(SELECT id FROM app_user WHERE email = ?)", clinic.doctorEmail());
         assertThat(refresh(first).status()).as("a used token").isEqualTo(401);
         assertThat(refresh(rotated.path("refreshToken").asText()).status()).as("its whole family").isEqualTo(401);
+    }
+
+    @Test
+    void aLostAnswerDoesNotEndTheSessionButSigningOutDoes() {
+        TestClinic clinic = newClinic();
+        String first = login(clinic.doctorEmail(), PASSWORD).data().path("refreshToken").asText();
+        assertThat(refresh(first).status()).as("the answer that gets lost").isEqualTo(200);
+        String second = refresh(first).data().path("refreshToken").asText();
+        String third = refresh(second).data().path("refreshToken").asText();
+        post("/api/v1/auth/logout", null, Map.of("refreshToken", third));
+        for (String token : java.util.List.of(first, second, third)) assertThat(refresh(token).status()).isEqualTo(401);
     }
 
     @Test
@@ -62,6 +75,24 @@ class AuthIT extends IntegrationTestBase {
         String doctorId = jdbc.queryForObject("SELECT id::text FROM app_user WHERE email = ?", String.class, clinic.doctorEmail());
         patch("/api/v1/clinic/users/" + doctorId + "/status", clinic.admin(), Map.of("status", "DISABLED")).data();
         assertThat(login(clinic.doctorEmail(), PASSWORD).status()).isEqualTo(403);
+    }
+
+    @Test
+    void twoAdminsCannotDisableEachOtherAtTheSameMoment() throws Exception {
+        TestClinic clinic = newClinic();
+        String email = "second-" + clinic.id() + "@test.local";
+        String second = post("/api/v1/clinic/users", clinic.admin(), Map.of("fullName", "Second Admin", "email", email,
+                "password", PASSWORD, "role", "CLINIC_ADMIN")).data().path("id").asText();
+        String first = jdbc.queryForObject("SELECT id::text FROM app_user WHERE email = ?", String.class, clinic.adminEmail());
+        String secondToken = tokenFor(email);
+        for (int i = 0; i < 5; i++) {
+            try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+                var a = pool.submit(() -> patch("/api/v1/clinic/users/" + second + "/status", clinic.admin(), Map.of("status", "DISABLED")).status());
+                var b = pool.submit(() -> patch("/api/v1/clinic/users/" + first + "/status", secondToken, Map.of("status", "DISABLED")).status());
+                assertThat(java.util.List.of(a.get(), b.get())).containsExactlyInAnyOrder(200, 403);
+            }
+            jdbc.update("UPDATE app_user SET status = 'ACTIVE' WHERE clinic_id = ?::uuid", clinic.id());
+        }
     }
 
     @Test

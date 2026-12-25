@@ -94,17 +94,20 @@ public class DoctorService {
                 try {
                     String type = reader.getFormatName().toLowerCase(Locale.ROOT);
                     reader.setInput(stream);
-                    // reads only the header: a tiny file can unpack to gigabytes when the PDF is made
+                    // the header first: a tiny file can unpack to gigabytes
                     if (reader.getWidth(0) > MAX_SIGNATURE_PIXELS || reader.getHeight(0) > MAX_SIGNATURE_PIXELS) {
                         throw BusinessException.badRequest("The signature may be at most %d pixels wide and high"
                                 .formatted(MAX_SIGNATURE_PIXELS));
                     }
-                    if (type.equals("png") || type.equals("jpeg")) return type;
+                    if (type.equals("png") || type.equals("jpeg")) {
+                        reader.read(0);   // a damaged image would make every PDF of this doctor fail
+                        return type;
+                    }
                 } finally {
                     reader.dispose();
                 }
             }
-        } catch (IOException e) {
+        } catch (IOException | IndexOutOfBoundsException | IllegalArgumentException | NegativeArraySizeException e) {
             // damaged file: same answer as for any other type
         }
         throw BusinessException.badRequest("The signature must be a PNG or JPEG image");

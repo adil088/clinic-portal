@@ -2,6 +2,7 @@ package com.medconnect.prescription.controller;
 
 import com.medconnect.common.dto.ApiResponse;
 import com.medconnect.common.tenant.TenantContext;
+import com.medconnect.common.util.SearchUtil;
 import com.medconnect.notification.dto.NotificationResponse;
 import com.medconnect.prescription.dto.PrescriptionDtos.MedicineRequest;
 import com.medconnect.prescription.dto.PrescriptionDtos.MedicineResponse;
@@ -47,7 +48,7 @@ public class PrescriptionController {
 
     @GetMapping("/medicines/search")
     ApiResponse<List<MedicineResponse>> searchMedicines(@RequestParam String q) {
-        return ApiResponse.ok(medicineService.search(TenantContext.requireClinicId(), q));
+        return ApiResponse.ok(medicineService.search(TenantContext.requireClinicId(), SearchUtil.shorten(q)));
     }
 
     @PostMapping("/medicines")

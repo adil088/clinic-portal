@@ -4,7 +4,14 @@ import java.util.Arrays;
 import java.util.stream.Collectors;
 
 public final class SearchUtil {
+    private static final int MAX_LENGTH = 100;
+
     private SearchUtil() {}
+
+    /** Searches are cached by their text, so it must not be endless. */
+    public static String shorten(String input) {
+        return input.length() <= MAX_LENGTH ? input : input.substring(0, MAX_LENGTH);
+    }
 
     /** "Crocin 5" becomes 'crocin':* & '5':* ; empty when the input has no letters or digits. */
     public static String prefixTsQuery(String input) {

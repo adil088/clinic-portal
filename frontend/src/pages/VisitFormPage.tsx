@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { TriangleAlert } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
 import type { CreateVisit, PatientProfile, Visit, VisitDetails, VisitSaved } from '../api/types'
@@ -11,12 +11,17 @@ import { emptyVisit, fromVisit, type VisitForm } from '../lib/visitForm'
 
 export function NewVisitPage() {
   const { patientId = '' } = useParams()
+  return <NewVisit key={patientId} patientId={patientId} />
+}
+
+function NewVisit({ patientId }: { patientId: string }) {
   const patient = usePatient(patientId)
+  const [requestId] = useState(newRequestId)
   if (!patient.data) return <QueryState query={patient} />
   return (
-    <VisitEditor key={patientId} title="New visit" patient={patient.data} submitLabel="Save visit"
+    <VisitEditor title="New visit" patient={patient.data} submitLabel="Save visit"
       initial={() => emptyVisit(patient.data.lastVisitAt ? 'FOLLOW_UP' : 'NEW')}
-      save={(details) => api.post<VisitSaved>('/visits', { patient: { id: patientId }, ...details } satisfies CreateVisit)} />
+      save={(details) => api.post<VisitSaved>('/visits', { patient: { id: patientId }, requestId, ...details } satisfies CreateVisit)} />
   )
 }
 
@@ -36,6 +41,9 @@ export function EditVisitPage() {
 
 const usePatient = (id: string | undefined) =>
   useQuery({ queryKey: ['patient', id], queryFn: () => api.get<PatientProfile>(`/patients/${id}`), enabled: !!id })
+
+/** Saving again after a lost answer must not record the visit twice. The browser has randomUUID only on https and localhost. */
+const newRequestId = () => crypto.randomUUID?.()
 
 function VisitEditor({ title, patient, submitLabel, initial, save }: {
   title: string

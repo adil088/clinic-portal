@@ -36,7 +36,8 @@ public final class VisitDtos {
                                @Size(max = 20) List<@Valid @NotNull DiagnosisInput> diagnoses,
                                @Valid PrescriptionInput prescription) {}
 
-    public record CreateVisitRequest(@NotNull @Valid PatientInput patient, UUID parentVisitId,
+    /** requestId: any new id per form. Sent again, e.g. after a lost answer, it changes the visit already saved. */
+    public record CreateVisitRequest(@NotNull @Valid PatientInput patient, UUID requestId, UUID parentVisitId,
                                      @NotNull VisitType visitType,
                                      @Size(max = 5000) @Printable String chiefComplaint,
                                      @Size(max = 5000) String symptoms,

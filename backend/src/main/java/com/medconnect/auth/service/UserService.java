@@ -6,6 +6,8 @@ import com.medconnect.auth.entity.UserStatus;
 import com.medconnect.auth.repository.AppUserRepository;
 import com.medconnect.auth.repository.RefreshTokenRepository;
 import com.medconnect.common.exception.BusinessException;
+import com.medconnect.common.exception.ErrorCode;
+import com.medconnect.common.security.CurrentUser;
 import com.medconnect.common.util.PhoneUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -51,6 +53,10 @@ public class UserService {
 
     @Transactional
     public AppUser setStatus(UUID clinicId, UUID userId, UserStatus status) {
+        // two admins disabling each other at the same moment would leave the clinic without one
+        boolean stillAdmin = users.lockAdmins(clinicId).stream()
+                .anyMatch(a -> a.getId().equals(CurrentUser.id()) && a.getStatus() == UserStatus.ACTIVE);
+        if (!stillAdmin) throw new BusinessException(ErrorCode.FORBIDDEN, "This account is disabled");
         AppUser user = users.findByIdAndClinicId(userId, clinicId)
                 .orElseThrow(() -> BusinessException.notFound("User"));
         user.setStatus(status);

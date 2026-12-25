@@ -51,6 +51,8 @@ public class Visit extends TenantAwareEntity {
     @Enumerated(EnumType.STRING)
     private VisitStatus status;
     private UUID parentVisitId;
+    /** Of the form it was written in; see CreateVisitRequest. */
+    private UUID requestId;
 
     @OneToMany(mappedBy = "visit", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("primary desc, id")

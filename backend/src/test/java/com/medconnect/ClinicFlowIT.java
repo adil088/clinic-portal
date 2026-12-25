@@ -241,6 +241,25 @@ class ClinicFlowIT extends IntegrationTestBase {
     }
 
     @Test
+    void savingAgainAfterALostAnswerChangesTheSameVisit() {
+        TestClinic clinic = newClinic();
+        String phone = newPhone();
+        var request = new java.util.HashMap<>(visit(patient(phone, "Lost Answer", true), List.of(medicine("Cefixime", 10))));
+        request.put("requestId", java.util.UUID.randomUUID().toString());
+        JsonNode first = post("/api/v1/visits", clinic.doctor(), request).data();
+        request.put("advice", "Added before saving again");
+        JsonNode second = post("/api/v1/visits", clinic.doctor(), request).data();
+
+        assertThat(second.path("visitId")).isEqualTo(first.path("visitId"));
+        assertThat(second.path("prescriptionId")).isEqualTo(first.path("prescriptionId"));
+        assertThat(jdbc.queryForList("SELECT advice FROM visit WHERE patient_id = ?::uuid", String.class,
+                first.path("patientId").asText())).containsExactly("Added before saving again");
+
+        request.put("patient", patient(newPhone(), "Someone Else", true));
+        assertThat(post("/api/v1/visits", clinic.doctor(), request).status()).isEqualTo(400);
+    }
+
+    @Test
     void comingBackEarlyCancelsTheReminder() {
         TestClinic clinic = newClinic();
         Map<String, Object> person = patient(newPhone(), "Early Bird", true);
