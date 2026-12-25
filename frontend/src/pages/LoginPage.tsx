@@ -19,7 +19,11 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false)
   const [challenge, setChallenge] = useState<TwoStepChallenge | null>(null)
 
-  if (session.status === 'signedIn') return <Navigate to={(location.state as { from?: string } | null)?.from ?? '/'} replace />
+  if (session.status === 'signedIn') {
+    // back to the page that was open, but not to the one of somebody else who used this computer before
+    const { from = '/', userId } = (location.state ?? {}) as { from?: string; userId?: string }
+    return <Navigate to={!userId || userId === session.user.id ? from : '/'} replace />
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()

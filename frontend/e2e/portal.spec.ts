@@ -135,6 +135,24 @@ test('stays signed in after a reload and in a second tab, and signs out everywhe
   await expect(page.getByLabel('Email')).toBeVisible()
 })
 
+test('only the same person comes back to the page that was open', async ({ page, request }) => {
+  const { doctor, desk } = await newClinic(request)
+  const enter = async (email: string) => {
+    await page.getByLabel('Email').fill(email)
+    await page.getByLabel('Password').fill(PASSWORD)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+  }
+  await signIn(page, doctor)
+  await page.getByRole('link', { name: 'Reminders' }).click()
+  await expect(page.getByRole('heading', { name: 'Reminders' })).toBeVisible()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await enter(doctor)
+  await expect(page.getByRole('heading', { name: 'Reminders' })).toBeVisible()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await enter(desk)
+  await expect(page.getByRole('heading', { name: 'Patients' })).toBeVisible()
+})
+
 test('an unsaved visit is protected, and failures keep the text', async ({ page, request }) => {
   const { doctor } = await newClinic(request)
   await signIn(page, doctor)

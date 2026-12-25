@@ -36,7 +36,7 @@ export function AppLayout() {
       </div>
     )
   }
-  if (session.status === 'signedOut') return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (session.status === 'signedOut') return <Navigate to="/login" replace state={{ from: location.pathname, userId: session.userId }} />
 
   const { user } = session
   // a patient and a visit belong to the first page of the menu
