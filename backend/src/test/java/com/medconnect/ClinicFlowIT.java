@@ -473,6 +473,31 @@ class ClinicFlowIT extends IntegrationTestBase {
         assertThat(get(patientPath, clinic.doctor()).data().path("messageConsent").asBoolean()).isFalse();
     }
 
+    @Test
+    void sendAgainWorksRightAfterItWasRefusedAndDiagnosisIsPrintedOnlyIfWanted() throws Exception {
+        TestClinic clinic = newClinic();
+        put("/api/v1/clinic/settings", clinic.admin(), settings(Map.of("patientChannel", "EMAIL"))).data();
+        String phone = newPhone();
+        String address = "gita-" + phone.substring(3) + "@test.local";
+        var person = new java.util.HashMap<>(patient(phone, "Gita Rao", true));
+        JsonNode saved = post("/api/v1/visits", clinic.doctor(), visit(person, List.of(medicine("Metformin", 30)))).data();
+        String diagnosis = get("/api/v1/visits/" + saved.path("visitId").asText(), clinic.doctor()).data().at("/diagnoses/0/name").asText();
+        assertThat(diagnosis).isNotBlank();
+        String rx = "/api/v1/prescriptions/" + saved.path("prescriptionId").asText();
+        assertThat(post(rx + "/resend", clinic.doctor(), null).data().path("status").asText()).isEqualTo("SKIPPED");
+
+        put("/api/v1/patients/" + saved.path("patientId").asText(), clinic.reception(),
+                Map.of("phone", phone, "fullName", "Gita Rao", "email", address)).data();
+        assertThat(post(rx + "/resend", clinic.doctor(), null).data().path("status").asText()).isNotEqualTo("SKIPPED");
+        eventually(() -> assertThat(mailsTo(address)).isNotEmpty());
+        assertThat(pdfText(get(rx + "/pdf", clinic.doctor()).data().path("url").asText())).contains("Metformin").doesNotContain(diagnosis);
+
+        put("/api/v1/clinic/settings", clinic.admin(), settings(Map.of("patientChannel", "EMAIL", "includeDiagnosis", true))).data();
+        JsonNode next = post("/api/v1/visits", clinic.doctor(), visit(person, List.of(medicine("Metformin", 30)))).data();
+        assertThat(pdfText(get("/api/v1/prescriptions/" + next.path("prescriptionId").asText() + "/pdf", clinic.doctor())
+                .data().path("url").asText())).contains(diagnosis);
+    }
+
     private List<jakarta.mail.internet.MimeMessage> mailsTo(String address) {
         return mail.sent.stream().filter(m -> {
             try {

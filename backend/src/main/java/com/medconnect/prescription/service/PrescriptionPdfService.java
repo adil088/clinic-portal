@@ -10,6 +10,7 @@ import com.medconnect.prescription.entity.Prescription;
 import com.medconnect.prescription.repository.PrescriptionRepository;
 import com.medconnect.tenant.entity.Clinic;
 import com.medconnect.tenant.service.ClinicService;
+import com.medconnect.tenant.service.ClinicSettingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
@@ -34,6 +35,7 @@ public class PrescriptionPdfService {
 
     private final PrescriptionRepository prescriptions;
     private final ClinicService clinicService;
+    private final ClinicSettingService settingService;
     private final PdfRenderer renderer;
     private final StorageService storage;
     private final TransactionTemplate tx;
@@ -116,7 +118,7 @@ public class PrescriptionPdfService {
         model.put("date", DateUtil.display(visitDay));
         model.put("vitals", visit.getVitals());
         model.put("complaint", visit.getChiefComplaint());
-        model.put("diagnosis", visit.diagnosisText());
+        model.put("diagnosis", settingService.get(rx.getClinicId()).isIncludeDiagnosis() ? visit.diagnosisText() : null);
         model.put("advice", visit.getAdvice());
         model.put("followUp", visit.getFollowUpDate() == null ? null : DateUtil.display(visit.getFollowUpDate()));
         model.put("endDate", DateUtil.display(rx.getEndDate()));
