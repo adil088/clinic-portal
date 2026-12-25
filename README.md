@@ -1,6 +1,6 @@
 # Clinic Portal
 
-A portal for clinics: patients, visits, printed prescriptions, WhatsApp reminders and monthly reports.
+A portal for clinics: patients, visits, printed prescriptions, email reminders and monthly reports.
 Many clinics can use it, and each sees only its own patients.
 
 **Contents:** [Who does what](#who-does-what) · [Start the portal](#start-the-portal-on-your-computer) ·
@@ -49,9 +49,25 @@ Open **http://localhost:5173**. To stop, press `Ctrl+C` in both terminals. Your 
 
 On your own computer:
 
-- WhatsApp messages are **not really sent**, although the portal shows them as sent.
-- Emails do not go out either. Read them at http://localhost:8025.
+- Emails do **not** really go out. Read them at http://localhost:8025, also the ones to patients.
+  [Really send emails](#really-send-emails) explains how to change that.
 - Use made-up patients only.
+
+### Really send emails
+
+You need a mailbox that allows sending by SMTP. With Gmail, turn on 2-Step Verification for the Google account, create an
+**app password** in its security settings, and start the backend like this. After the third line, paste the app password
+and press Enter; nothing is shown while you do that.
+
+```bash
+export MAIL_HOST=smtp.gmail.com MAIL_PORT=587 MAIL_AUTH=true MAIL_STARTTLS=true
+export MAIL_USERNAME=you@gmail.com EMAIL_FROM=you@gmail.com
+read -rs MAIL_PASSWORD && export MAIL_PASSWORD
+mvn spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+From then on emails reach **real people**. Test with your own address first. Never write the password into a file of this
+project. Gmail limits how many emails go out per day, so it is for trying out, not for a running clinic.
 
 ## Step 1: Super admin signs in
 
@@ -99,7 +115,7 @@ The **Overview** page is empty until the first visits are recorded.
 
 1. Check the clinic details and click **Save details**.
 2. Under **Messages and reminders** choose:
-   - whether prescriptions and reminders are sent on WhatsApp
+   - whether prescriptions and reminders are sent by email
    - whether the diagnosis is printed on prescriptions (off at first, because families share phones)
    - how many days before the follow-up to remind the patient (2 at first), and at what time
    - the hours in which no reminders are sent
@@ -110,7 +126,7 @@ The **Overview** page is empty until the first visits are recorded.
 *Clinic admin, page **Staff***
 
 1. Click **Add person** and choose the **Role**.
-2. Enter name, email and phone. A doctor's monthly report goes to this phone on WhatsApp.
+2. Enter name, email and phone. A doctor's monthly report goes to this email address.
 3. For a doctor, also enter the **Medical registration number** (required, printed on prescriptions), qualification,
    specialization and consultation fee.
 4. Click **Suggest a password**, write it down, and click **Add**.
@@ -129,15 +145,15 @@ initials at the top), and under **Signature** upload a photo of your signature o
 2. If the patient is not found, click **Register patient**.
 3. Enter the mobile number and full name. Date of birth, sex and blood group are optional but useful in reports.
    Family members can share one number.
-4. **Ask the patient** whether they want prescriptions and reminders on WhatsApp, and tick the box only if they agree.
-   Without it nothing is sent.
-5. Check the name and number, because prescriptions go to that number. Click **Register**.
+4. **Ask the patient** whether they want prescriptions and reminders by email, and tick the box only if they agree.
+   Then enter their **Email**. Without both, nothing is sent.
+5. Check the name and read the email address back, because prescriptions go there. Click **Register**.
 
 The patient gets a number such as `CLN-000001`.
 
 **To correct a mistake**, search for the patient and click **Correct details** (doctors: open the patient first). The
 corrected name is also used on prescriptions whose medicine course is still running, and later messages go to the
-corrected number. Messages that were already sent are not repeated.
+corrected email address. Messages that were already sent are not repeated.
 
 ## Step 7: Doctor records a visit
 
@@ -162,10 +178,10 @@ corrected number. Messages that were already sent are not repeated.
 
 4. Click **Save visit**. If something is missing, the field is marked.
 
-If the patient agreed, the prescription now goes to them on WhatsApp. On the visit page you can also:
+If the patient agreed, the prescription now goes to them by email, with the PDF attached. On the visit page you can also:
 
 - **Open PDF** to print the prescription
-- **Send again on WhatsApp**
+- **Send again by email**
 - **Edit visit**, for 24 hours and only by the doctor who recorded it. A changed prescription is sent again
 
 Write in English letters: other scripts cannot be printed on the prescription yet.
@@ -177,8 +193,9 @@ Write in English letters: other scripts cannot be printed on the prescription ye
 Reminders are planned automatically when a visit is saved. If the patient comes back earlier, the old reminder is
 cancelled.
 
-- The patient can answer the message: `1` confirms, `2` asks for another date, `STOP` ends all messages.
-- When someone asks for another date, a yellow notice appears. **Call the patient** to agree on one.
+- The email asks the patient to contact the clinic if the day does not suit them. Answers go to the clinic's email
+  address, if one is entered under **Clinic**; the portal itself does not read them.
+- A patient who wants no more emails tells the clinic: open the patient, **Turn off**.
 - Doctors can use **Change time** and **Cancel reminder**. Receptionists can only look.
 - The **Show** list also has confirmed, undelivered and cancelled reminders.
 
@@ -198,7 +215,7 @@ cancelled.
 | Sign in without my phone (admins) | Enter a recovery code instead of the 6 digits. Each works once |
 | Move to a new phone (admins) | Click your name, enter a current or recovery code, **Set up again** |
 | Help a clinic admin who lost phone and recovery codes | Super admin: **Clinics**, **Admin lost phone**. Call them first to be sure it is really them |
-| Turn WhatsApp on or off for a patient | Doctor: open the patient, **Turn off** or **Patient agrees, turn on** |
+| Turn emails on or off for a patient | Doctor: open the patient, **Turn off** or **Patient agrees, turn on** |
 | Use a shared computer | Always click **Sign out** when you leave |
 
 ## When something does not work
@@ -208,7 +225,7 @@ cancelled.
 | "Email or password is wrong" | Check both. After 5 wrong tries, wait 15 minutes or use **Forgot password?** |
 | "The code is wrong or was already used" | Wait for the next code. If it keeps failing, set the phone's time to automatic |
 | "This account is disabled" | The clinic admin disabled the account, or the super admin suspended the clinic |
-| A prescription was not sent | The patient has not agreed, or WhatsApp is off in the clinic settings. The clinic admin sees the reason under **Messages** |
+| A prescription was not sent | The patient has not agreed, has no email address, or messages are off in the clinic settings. The clinic admin sees the reason under **Messages** |
 | The medicine or disease is not in the list | Type it yourself; the list is a small starter list |
 | **Edit visit** is missing | More than 24 hours have passed, or another doctor recorded the visit |
 | A key does nothing and red text appears | That character does not belong in the field, or the field is full. The red text says what is allowed |

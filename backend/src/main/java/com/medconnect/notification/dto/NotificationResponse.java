@@ -17,9 +17,16 @@ public record NotificationResponse(UUID id, Channel channel, String recipient, T
                                    Instant sentAt, Instant deliveredAt, Instant readAt) {
     public static NotificationResponse of(Notification n) {
         return new NotificationResponse(n.getId(), n.getChannel(),
-                n.getChannel() == Channel.EMAIL ? n.getRecipient() : PhoneUtil.mask(n.getRecipient()),
+                recipient(n),
                 n.getTemplateCode(), n.getReferenceType(), n.getReferenceId(), n.getStatus(), n.getErrorCode(),
                 n.getErrorMessage(), n.getAttempts(), n.getCreatedAt(), n.getSentAt(), n.getDeliveredAt(),
                 n.getReadAt());
+    }
+
+    /** Patients are masked, doctors' addresses are known to the clinic. Null if the patient had no address. */
+    private static String recipient(Notification n) {
+        if (n.getRecipient().isEmpty()) return null;
+        if (n.getChannel() != Channel.EMAIL) return PhoneUtil.mask(n.getRecipient());
+        return n.getPatientId() == null ? n.getRecipient() : n.getRecipient().replaceFirst("(?<=^.)[^@]*", "******");
     }
 }

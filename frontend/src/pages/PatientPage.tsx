@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Activity, ArrowLeft, ChevronRight, ClipboardPlus, MessageCircle, Pencil, Plus, Save, Siren, Stethoscope, TriangleAlert, UserRoundPen } from 'lucide-react'
+import { Activity, ArrowLeft, ChevronRight, ClipboardPlus, Mail, MessageCircle, Pencil, Plus, Save, Siren, Stethoscope, TriangleAlert, UserRoundPen } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client'
@@ -7,6 +7,7 @@ import type { Page, PatientProfile, VisitSummary } from '../api/types'
 import { CheckedField } from '../components/CheckedField'
 import { BloodGroupField } from '../components/PatientFields'
 import { Alert, Avatar, Empty, Pager, QueryState, Tile } from '../components/ui'
+import { usePatientChannel } from '../lib/channel'
 import { formatDateTime, personLine, visitTypeLabel } from '../lib/format'
 import { rules } from '../lib/rules'
 
@@ -67,7 +68,7 @@ function PatientHead({ patient }: { patient: PatientProfile }) {
         <Avatar name={patient.fullName} big />
         <div>
           <h1>{patient.fullName}</h1>
-          <p className="muted">{[personLine(patient), patient.bloodGroup, patient.phone, patient.mrn].filter(Boolean).join(' · ')}</p>
+          <p className="muted">{[personLine(patient), patient.bloodGroup, patient.phone, patient.email, patient.mrn].filter(Boolean).join(' · ')}</p>
           <Link to={`/patients/${patient.id}/correct`} className="action"><UserRoundPen />Correct details</Link>
         </div>
       </div>
@@ -125,17 +126,23 @@ function MedicalInfo({ patient }: { patient: PatientProfile }) {
 }
 
 function Consent({ patient }: { patient: PatientProfile }) {
+  const { channel, isEmail, Messages } = usePatientChannel()
+  const agreed = patient.messageConsent
+  const noAddress = isEmail && !patient.email
   const queryClient = useQueryClient()
   const change = useMutation({
-    mutationFn: (granted: boolean) => api.post(`/patients/${patient.id}/consents`, { channel: 'WHATSAPP', granted }),
+    mutationFn: (granted: boolean) => api.post(`/patients/${patient.id}/consents`, { channel, granted }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['patient', patient.id] }),
   })
   return (
     <section className="card consent">
-      <MessageCircle />
-      <span>{patient.whatsappConsent ? 'WhatsApp messages are on: the patient agreed.' : 'WhatsApp messages are off: no consent recorded.'}</span>
-      <button type="button" className="link" disabled={change.isPending} onClick={() => change.mutate(!patient.whatsappConsent)}>
-        {patient.whatsappConsent ? 'Turn off' : 'Patient agrees, turn on'}
+      {isEmail ? <Mail /> : <MessageCircle />}
+      <span>
+        {agreed ? `${Messages} are on: the patient agreed.` : `${Messages} are off: no consent recorded.`}
+        {noAddress && <> No email address is recorded. <Link to={`/patients/${patient.id}/correct`}>Add it</Link></>}
+      </span>
+      <button type="button" className="link" disabled={change.isPending} onClick={() => change.mutate(!agreed)}>
+        {agreed ? 'Turn off' : 'Patient agrees, turn on'}
       </button>
       {change.error && <Alert>{errorMessage(change.error)}</Alert>}
     </section>

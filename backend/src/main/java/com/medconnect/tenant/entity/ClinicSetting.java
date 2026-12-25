@@ -1,5 +1,8 @@
 package com.medconnect.tenant.entity;
 
+import com.medconnect.notification.Channel;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -22,7 +25,11 @@ public class ClinicSetting {
     private int quietHoursEnd = 9;
     /** When the reminder day has already passed (short course): false = send next day, true = no reminder. */
     private boolean skipPastReminders;
-    private boolean whatsappEnabled = true;
+    /** Prescriptions and reminders to patients, through patientChannel. */
+    private boolean messagesEnabled = true;
+    /** EMAIL or WHATSAPP. */
+    @Enumerated(EnumType.STRING)
+    private Channel patientChannel = Channel.EMAIL;
     private boolean smsFallbackEnabled;
     private boolean includeDiagnosis;
     /** Set only when the clinic sends from its own number instead of the platform's. */

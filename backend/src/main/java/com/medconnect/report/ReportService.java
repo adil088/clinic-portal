@@ -1,5 +1,6 @@
 package com.medconnect.report;
 
+import com.medconnect.tenant.service.ClinicSettingService;
 import com.medconnect.audit.AuditAction;
 import com.medconnect.audit.Audited;
 import com.medconnect.common.exception.BusinessException;
@@ -41,6 +42,7 @@ public class ReportService {
     private record Context(String doctorName, String doctorPhone, String doctorEmail, String clinicName,
                            java.time.ZoneId zone) {}
 
+    private final ClinicSettingService settingService;
     private final MonthlyReportRepository reports;
     private final ReportQueries queries;
     private final DoctorService doctorService;
@@ -89,7 +91,8 @@ public class ReportService {
         List<String> params = List.of(context.doctorName(), MONTH.format(month), String.valueOf(s.uniquePatients()),
                 String.valueOf(s.totalVisits()));
         tx.executeWithoutResult(status -> {
-            if (context.doctorPhone() != null) {
+            if (context.doctorPhone() != null
+                    && settingService.get(TenantContext.requireClinicId()).getPatientChannel() == Channel.WHATSAPP) {
                 notify(report, Channel.WHATSAPP, context.doctorPhone(), params, month);
             }
             notify(report, Channel.EMAIL, context.doctorEmail(), params, month);

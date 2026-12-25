@@ -1,5 +1,6 @@
 package com.medconnect.patient.service;
 
+import com.medconnect.tenant.service.ClinicSettingService;
 import com.medconnect.audit.AuditAction;
 import com.medconnect.audit.Audited;
 import com.medconnect.common.exception.BusinessException;
@@ -40,6 +41,7 @@ public class PatientService {
     private final ClinicPatientRepository clinicPatients;
     private final ConsentService consentService;
     private final ClinicService clinicService;
+    private final ClinicSettingService settingService;
     private final ApplicationEventPublisher events;
 
     @Transactional
@@ -53,7 +55,7 @@ public class PatientService {
     public ClinicPatient resolve(PatientInput input) {
         UUID clinicId = TenantContext.requireClinicId();
         ClinicPatient link = input.id() != null ? getLink(input.id()) : findOrCreate(clinicId, input);
-        consentService.recordFromForm(link.getPatient().getId(), clinicId, input.whatsappConsent());
+        consentService.recordFromForm(link.getPatient().getId(), clinicId, channel(clinicId), input.messageConsent());
         return link;
     }
 
@@ -74,6 +76,8 @@ public class PatientService {
         if (patient.getGender() == null) patient.setGender(input.gender());
         if (patient.getDateOfBirth() == null) patient.setDateOfBirth(input.dateOfBirth());
         if (patient.getBloodGroup() == null) patient.setBloodGroup(input.bloodGroup());
+        // except the address: it was just given for the messages, and an older one may be out of use
+        if (StringUtils.hasText(input.email())) patient.setEmail(input.email().trim());
         Patient saved = patients.saveAndFlush(patient);
         return known.orElseGet(() -> {
             ClinicPatient link = new ClinicPatient();
@@ -134,6 +138,7 @@ public class PatientService {
         p.setFullName(name);
         p.setGender(req.gender());
         p.setDateOfBirth(req.dateOfBirth());
+        p.setEmail(StringUtils.hasText(req.email()) ? req.email().trim() : null);
         if (printed) events.publishEvent(new PatientCorrected(patientId, link.getClinicId()));
         return PatientSummary.of(link);
     }
@@ -172,6 +177,10 @@ public class PatientService {
 
     private PatientProfile profile(ClinicPatient link) {
         return PatientProfile.of(link, consentService.isGranted(link.getPatient().getId(), link.getClinicId(),
-                Channel.WHATSAPP));
+                channel(link.getClinicId())));
+    }
+
+    private Channel channel(UUID clinicId) {
+        return settingService.get(clinicId).getPatientChannel();
     }
 }

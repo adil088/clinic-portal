@@ -127,7 +127,7 @@ class ClinicFlowIT extends IntegrationTestBase {
         assertThat(saved.path("endDate").asText()).isEqualTo(today.plusDays(19).toString());
         assertThat(OffsetDateTime.parse(saved.path("reminderScheduledFor").asText()))
                 .isEqualTo(today.plusDays(17).atTime(10, 0).atZone(IST).toOffsetDateTime());
-        assertThat(saved.path("whatsappStatus").asText()).isEqualTo("QUEUED");
+        assertThat(saved.path("messageStatus").asText()).isEqualTo("QUEUED");
         String visitId = saved.path("visitId").asText();
         String rxId = saved.path("prescriptionId").asText();
 
@@ -274,7 +274,7 @@ class ClinicFlowIT extends IntegrationTestBase {
         int before = messagesTo(phone).size();
         // the ticked consent box on the next visit form must not undo the patient's STOP
         JsonNode next = post("/api/v1/visits", clinic.doctor(), visit(person, List.of(medicine("Telmisartan", 30)))).data();
-        assertThat(next.path("whatsappStatus").asText()).isEqualTo("SKIPPED");
+        assertThat(next.path("messageStatus").asText()).isEqualTo("SKIPPED");
         eventually(() -> assertThat(notification(next.path("prescriptionId").asText()))
                 .containsEntry("status", "SKIPPED").containsEntry("error_code", "NO_CONSENT"));
         assertThat(messagesTo(phone)).hasSize(before);
@@ -422,6 +422,71 @@ class ClinicFlowIT extends IntegrationTestBase {
                 "SELECT channel || ' ' || status FROM notification WHERE clinic_id = ? AND reference_type = 'REPORT'",
                 String.class, clinic.id())).containsExactlyInAnyOrder("WHATSAPP SENT", "EMAIL SENT"));
         assertThat(mail.sent).anySatisfy(m -> assertThat(m.getAllRecipients()[0]).hasToString(clinic.doctorEmail()));
+    }
+
+    @Test
+    void patientsGetEmailsUnlessTheClinicUsesWhatsApp() throws Exception {
+        TestClinic clinic = newClinic();
+        assertThat(put("/api/v1/clinic/settings", clinic.admin(), settings(Map.of("patientChannel", "SMS"))).status()).isEqualTo(400);
+        put("/api/v1/clinic/settings", clinic.admin(), settings(Map.of("patientChannel", "EMAIL"))).data();
+        assertThat(login(clinic.doctorEmail(), PASSWORD).data().at("/user/patientChannel").asText()).isEqualTo("EMAIL");
+        String phone = newPhone();
+        String address = "ravi-" + phone.substring(3) + "@test.local";
+        var person = new java.util.HashMap<>(patient(phone, "Ravi Kumar", true));
+
+        // agreed, but no address yet: listed, and sent once the address is there
+        JsonNode saved = post("/api/v1/visits", clinic.doctor(), visit(person, List.of(medicine("Metformin", 30)))).data();
+        assertThat(saved.path("messageStatus").asText()).isEqualTo("SKIPPED");
+        String rxId = saved.path("prescriptionId").asText();
+        eventually(() -> assertThat(notification(rxId)).containsEntry("status", "SKIPPED").containsEntry("error_code", "NO_ADDRESS"));
+        String patientPath = "/api/v1/patients/" + saved.path("patientId").asText();
+        assertThat(put(patientPath, clinic.reception(), Map.of("phone", phone, "fullName", "Ravi Kumar", "email", "ravi@test")).status()).isEqualTo(400);
+        put(patientPath, clinic.reception(), Map.of("phone", phone, "fullName", "Ravi Kumar", "email", address)).data();
+        assertThat(get(patientPath, clinic.doctor()).data().path("messageConsent").asBoolean()).isTrue();
+        post("/api/v1/notifications/" + notification(rxId).get("id") + "/resend", clinic.admin(), null).data();
+        eventually(() -> assertThat(notification(rxId)).containsEntry("status", "SENT").containsEntry("channel", "EMAIL"));
+        var prescription = mailsTo(address).getFirst();
+        assertThat(prescription.getFrom()[0].toString()).contains("Clinic ").contains("no-reply@test.local");
+        assertThat(mailText(prescription)).contains("Hello Ravi Kumar", "Dr. Asha Mehta", "+919800000000", "To stop these emails")
+                .doesNotContain("dengue").doesNotContain("Reply 1");
+        assertThat(((jakarta.mail.Multipart) prescription.getContent()).getBodyPart(1).getFileName()).isEqualTo("Prescription.pdf");
+        assertThat(get("/api/v1/notifications", clinic.admin()).data().at("/items/0/recipient").asText()).isEqualTo("r******@test.local");
+
+        String visitId = saved.path("visitId").asText();
+        sendReminderNow(visitId);
+        assertThat(mailsTo(address)).hasSize(2);
+        assertThat(mailText(mailsTo(address).get(1))).contains("ends on").contains("contact the clinic").doesNotContain("Reply 1");
+        assertThat(messagesTo(phone)).isEmpty();
+        assertThat(get("/api/v1/reports/clinic/summary?from=" + LocalDate.now(IST) + "&to=" + LocalDate.now(IST),
+                clinic.admin()).data().at("/messages/sent").asInt()).isEqualTo(2);
+
+        // the box unticked ends the emails
+        person.put("messageConsent", false);
+        JsonNode next = post("/api/v1/visits", clinic.doctor(), visit(person, List.of(medicine("Metformin", 30)))).data();
+        eventually(() -> assertThat(notification(next.path("prescriptionId").asText())).containsEntry("error_code", "NO_CONSENT"));
+        assertThat(mailsTo(address)).hasSize(2);
+
+        // consent to email is no consent to WhatsApp
+        person.put("messageConsent", true);
+        post("/api/v1/patients", clinic.reception(), person).data();
+        put("/api/v1/clinic/settings", clinic.admin(), settings(Map.of())).data();
+        assertThat(get(patientPath, clinic.doctor()).data().path("messageConsent").asBoolean()).isFalse();
+    }
+
+    private List<jakarta.mail.internet.MimeMessage> mailsTo(String address) {
+        return mail.sent.stream().filter(m -> {
+            try {
+                return m.getAllRecipients()[0].toString().equals(address);
+            } catch (jakarta.mail.MessagingException e) {
+                throw new IllegalStateException(e);
+            }
+        }).toList();
+    }
+
+    private static String mailText(jakarta.mail.internet.MimeMessage message) throws Exception {
+        Object content = message.getContent();
+        while (content instanceof jakarta.mail.Multipart parts) content = parts.getBodyPart(0).getContent();
+        return (String) content;
     }
 
     @Test

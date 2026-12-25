@@ -6,7 +6,6 @@ import com.medconnect.common.exception.BusinessException;
 import com.medconnect.common.messaging.Queues;
 import com.medconnect.common.tenant.TenantContext;
 import com.medconnect.common.util.DateUtil;
-import com.medconnect.notification.Channel;
 import com.medconnect.notification.NotificationStatusChanged;
 import com.medconnect.notification.PatientReplied;
 import com.medconnect.notification.ReferenceType;
@@ -180,8 +179,7 @@ public class ReminderService {
         }
         TemplateCode template = r.getDueDate().equals(visit.getFollowUpDate())
                 ? TemplateCode.FOLLOW_UP_VISIT : TemplateCode.FOLLOW_UP_REMINDER;
-        notificationService.enqueue(new NotificationRequest(r.getPatientId(), r.getVisitId(),
-                visit.getPatient().getPhone(), Channel.WHATSAPP, template,
+        notificationService.enqueue(NotificationRequest.toPatient(r.getPatientId(), r.getVisitId(), template,
                 List.of(visit.getPatient().getFullName(), visit.getDoctor().displayName(),
                         DateUtil.display(r.getDueDate()), clinic.getName()),
                 null, null, ReferenceType.REMINDER, r.getId(),

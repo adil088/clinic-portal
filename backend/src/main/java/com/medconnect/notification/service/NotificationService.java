@@ -1,5 +1,8 @@
 package com.medconnect.notification.service;
 
+import com.medconnect.patient.entity.Patient;
+import com.medconnect.patient.service.PatientService;
+import java.util.Objects;
 import com.medconnect.audit.AuditAction;
 import com.medconnect.audit.Audited;
 import com.medconnect.common.exception.BusinessException;
@@ -34,6 +37,7 @@ import java.util.UUID;
 public class NotificationService {
     private final NotificationRepository notifications;
     private final ConsentService consentService;
+    private final PatientService patientService;
     private final ClinicService clinicService;
     private final ClinicSettingService settingService;
     private final OutboxService outbox;
@@ -56,6 +60,7 @@ public class NotificationService {
         n.setVisitId(req.visitId());
         n.setRecipient(req.recipient());
         n.setChannel(req.channel());
+        if (req.channel() == null) usePatientChannel(n);
         n.setTemplateCode(req.template());
         n.setLanguage(settingService.get(clinicId).getDefaultLanguage());
         n.setPayload(new NotificationPayload(req.params(), req.documentKey(), req.documentFileName()));
@@ -76,6 +81,8 @@ public class NotificationService {
         if (n.getStatus() != NotificationStatus.FAILED && n.getStatus() != NotificationStatus.SKIPPED) {
             throw BusinessException.conflict("Only failed or skipped messages can be resent");
         }
+        // the clinic may have changed to another channel since
+        if (n.getPatientId() != null && n.getChannel() != Channel.SMS) usePatientChannel(n);
         n.setStatus(NotificationStatus.PENDING);
         n.setAttempts(0);
         n.setProviderMessageId(null);
@@ -92,9 +99,21 @@ public class NotificationService {
     }
 
     @Transactional(readOnly = true)
-    public boolean canWhatsApp(UUID clinicId, UUID patientId) {
-        return settingService.get(clinicId).isWhatsappEnabled()
-                && consentService.isGranted(patientId, clinicId, Channel.WHATSAPP);
+    public boolean canMessage(UUID clinicId, UUID patientId) {
+        var setting = settingService.get(clinicId);
+        return setting.isMessagesEnabled() && consentService.isGranted(patientId, clinicId, setting.getPatientChannel())
+                && address(patientId, setting.getPatientChannel()) != null;
+    }
+
+    private void usePatientChannel(Notification n) {
+        n.setChannel(settingService.get(n.getClinicId()).getPatientChannel());
+        n.setRecipient(Objects.requireNonNullElse(address(n.getPatientId(), n.getChannel()), ""));
+    }
+
+    /** Null if the patient has none for this channel. */
+    String address(UUID patientId, Channel channel) {
+        Patient patient = patientService.getLink(patientId).getPatient();
+        return channel == Channel.EMAIL ? patient.getEmail() : patient.getPhone();
     }
 
     /** Sends the same message by SMS if the clinic allows it. SMS needs its own consent. */
@@ -103,7 +122,7 @@ public class NotificationService {
         if (n.getChannel() != Channel.WHATSAPP || n.getPatientId() == null
                 || !settingService.get(n.getClinicId()).isSmsFallbackEnabled()) return;
         TenantContext.run(n.getClinicId(), () -> enqueue(new NotificationRequest(n.getPatientId(), n.getVisitId(),
-                n.getRecipient(), Channel.SMS, n.getTemplateCode(), n.getPayload().params(),
+                address(n.getPatientId(), Channel.SMS), Channel.SMS, n.getTemplateCode(), n.getPayload().params(),
                 n.getPayload().documentKey(), n.getPayload().documentFileName(), n.getReferenceType(),
                 n.getReferenceId(), n.getIdempotencyKey() + ":SMS")));
     }
@@ -129,13 +148,16 @@ public class NotificationService {
     /** Also checked right before sending, because a STOP can arrive while the message is queued. */
     String skipReason(Notification n) {
         if (!clinicService.isActive(n.getClinicId())) return "CLINIC_SUSPENDED";
-        if (n.getChannel() == Channel.WHATSAPP && !settingService.get(n.getClinicId()).isWhatsappEnabled()) {
+        // a doctor's own report by email is not a message of the clinic to its patients
+        boolean switchable = n.getChannel() == Channel.WHATSAPP || n.getChannel() == Channel.EMAIL && n.getPatientId() != null;
+        if (switchable && !settingService.get(n.getClinicId()).isMessagesEnabled()) {
             return "CHANNEL_DISABLED";
         }
         if (senders.stream().noneMatch(s -> s.channel() == n.getChannel())) return "CHANNEL_UNAVAILABLE";
         if (n.getPatientId() != null && !consentService.isGranted(n.getPatientId(), n.getClinicId(), n.getChannel())) {
             return "NO_CONSENT";
         }
+        if (n.getPatientId() != null && address(n.getPatientId(), n.getChannel()) == null) return "NO_ADDRESS";
         return null;
     }
 }

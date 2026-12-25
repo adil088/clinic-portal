@@ -1,6 +1,8 @@
 export type Role = 'SUPER_ADMIN' | 'CLINIC_ADMIN' | 'DOCTOR' | 'RECEPTIONIST'
 export type Gender = 'MALE' | 'FEMALE' | 'OTHER'
 export type VisitType = 'NEW' | 'FOLLOW_UP' | 'EMERGENCY'
+/** How a clinic sends messages to its patients. */
+export type PatientChannel = 'EMAIL' | 'WHATSAPP'
 export type Timing = 'AFTER_FOOD' | 'BEFORE_FOOD' | 'WITH_FOOD' | 'BEDTIME'
 
 export interface UserInfo {
@@ -9,6 +11,7 @@ export interface UserInfo {
   role: Role
   clinicId: string | null
   doctorId: string | null
+  patientChannel: PatientChannel | null // null for super admins
 }
 
 export interface TokenResponse {
@@ -42,6 +45,7 @@ export interface PatientSummary {
   mrn: string
   fullName: string
   phone: string
+  email: string | null
   gender: Gender | null
   dateOfBirth: string | null
   lastVisitAt: string | null
@@ -52,7 +56,7 @@ export interface PatientProfile extends PatientSummary {
   abhaId: string | null
   allergies: string | null
   chronicNotes: string | null
-  whatsappConsent: boolean
+  messageConsent: boolean // for the channel the clinic uses now
   firstVisitAt: string | null
 }
 
@@ -62,11 +66,12 @@ export interface PatientDetails {
   fullName: string
   gender: Gender | null
   dateOfBirth: string | null
+  email: string | null
 }
 
 export interface RegisterPatient extends PatientDetails {
   bloodGroup: string | null
-  whatsappConsent: boolean
+  messageConsent: boolean
 }
 
 export interface Medicine {
@@ -132,7 +137,7 @@ export interface VisitSaved {
   prescriptionId: string | null
   endDate: string | null
   reminderScheduledFor: string | null
-  whatsappStatus: 'QUEUED' | 'SKIPPED' | null
+  messageStatus: 'QUEUED' | 'SKIPPED' | null
 }
 
 export interface Diagnosis {
@@ -225,7 +230,7 @@ export interface MonthlyReport {
   ageBands: Count[]
   genders: Count[]
   followUps: { reminded: number; delivered: number; read: number; returned: number; returnedPercent: number }
-  whatsapp: { sent: number; delivered: number; failed: number; skipped: number }
+  messages: { sent: number; delivered: number; failed: number; skipped: number }
   consultationFees: number
 }
 
@@ -256,7 +261,8 @@ export interface ClinicSettings {
   quietHoursStart: number
   quietHoursEnd: number
   skipPastReminders: boolean
-  whatsappEnabled: boolean
+  messagesEnabled: boolean
+  patientChannel: PatientChannel
   smsFallbackEnabled: boolean
   includeDiagnosis: boolean
   defaultLanguage: string
@@ -289,8 +295,8 @@ export type MessageStatus = 'PENDING' | 'SENDING' | 'SENT' | 'DELIVERED' | 'READ
 
 export interface Message {
   id: string
-  channel: 'WHATSAPP' | 'SMS' | 'EMAIL'
-  recipient: string
+  channel: PatientChannel | 'SMS'
+  recipient: string | null // null if the patient had no address
   template: string
   status: MessageStatus
   errorCode: string | null
@@ -306,6 +312,6 @@ export interface ClinicSummary {
   uniquePatients: number
   doctors: { doctorId: string; doctorName: string; visits: number; uniquePatients: number; fees: number }[]
   topDiagnoses: Count[]
-  whatsapp: { sent: number; delivered: number; failed: number; skipped: number }
+  messages: { sent: number; delivered: number; failed: number; skipped: number }
   consultationFees: number
 }

@@ -1,5 +1,6 @@
 package com.medconnect.tenant.dto;
 
+import com.medconnect.notification.Channel;
 import com.medconnect.auth.dto.ValidPassword;
 import com.medconnect.auth.entity.AppUser;
 import com.medconnect.auth.entity.Role;
@@ -65,13 +66,15 @@ public final class TenantDtos {
                               @NotNull @Min(0) @Max(23) Integer quietHoursStart,
                               @NotNull @Min(0) @Max(23) Integer quietHoursEnd,
                               @NotNull Boolean skipPastReminders,
-                              @NotNull Boolean whatsappEnabled,
+                              @NotNull Boolean messagesEnabled,
+                              @NotNull Channel patientChannel,
                               @NotNull Boolean smsFallbackEnabled,
                               @NotNull Boolean includeDiagnosis,
                               @NotNull @Pattern(regexp = "en|hi", message = "must be en or hi") String defaultLanguage) {
         public static SettingsDto of(ClinicSetting s) {
             return new SettingsDto(s.getReminderDaysBefore(), s.getReminderSendHour(), s.getQuietHoursStart(),
-                    s.getQuietHoursEnd(), s.isSkipPastReminders(), s.isWhatsappEnabled(), s.isSmsFallbackEnabled(),
+                    s.getQuietHoursEnd(), s.isSkipPastReminders(), s.isMessagesEnabled(), s.getPatientChannel(),
+                    s.isSmsFallbackEnabled(),
                     s.isIncludeDiagnosis(), s.getDefaultLanguage());
         }
     }

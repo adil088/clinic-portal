@@ -7,10 +7,11 @@ import { Field } from './ui'
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
 
-export function PatientFields({ form, errors, phoneHint = 'Family members can share one number', onChange }: {
+export function PatientFields({ form, errors, phoneHint = 'Family members can share one number', emailHint = 'Optional', onChange }: {
   form: PatientForm
   errors: PatientErrors
   phoneHint?: string
+  emailHint?: string
   onChange: (change: Partial<PatientForm>) => void
 }) {
   return (
@@ -19,6 +20,8 @@ export function PatientFields({ form, errors, phoneHint = 'Family members can sh
         value={form.phone} onChange={(phone) => onChange({ phone })} />
       <CheckedField label="Full name" error={errors.fullName} rule={rules.personName} autoComplete="off" required
         value={form.fullName} onChange={(fullName) => onChange({ fullName })} />
+      <CheckedField label="Email" error={errors.email} hint={emailHint} rule={rules.email} type="email" autoComplete="off"
+        value={form.email} onChange={(email) => onChange({ email })} />
       <CheckedField label="Date of birth" error={errors.dateOfBirth} hint="Optional" rule={rules.birthDate} type="date" min={oldestBirthDate()} max={today()}
         value={form.dateOfBirth} onChange={(dateOfBirth) => onChange({ dateOfBirth })} />
       <Field label="Sex">

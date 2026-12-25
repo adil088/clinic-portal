@@ -29,8 +29,9 @@ public class ReportExcelExporter {
                     row("Reminders sent", s.followUps().reminded()),
                     row("Reminders read", s.followUps().read()),
                     row("Returned within 7 days (%)", s.followUps().returnedPercent()),
-                    row("WhatsApp sent", s.whatsapp().sent()), row("WhatsApp delivered", s.whatsapp().delivered()),
-                    row("WhatsApp failed", s.whatsapp().failed())));
+                    row("Messages sent", s.messages().sent()),
+                    row("Messages delivered (WhatsApp only)", s.messages().delivered()),
+                    row("Messages failed", s.messages().failed())));
             sheet(workbook, "Diagnoses", List.of("Diagnosis", "Cases", "Share (%)", "Previous month"),
                     s.topDiagnoses().stream().map(d -> row(d.name(), d.count(), d.sharePercent(),
                             d.previousMonthCount())).toList());

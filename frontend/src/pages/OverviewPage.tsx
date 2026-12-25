@@ -1,14 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
-import { BriefcaseMedical, ClipboardList, IndianRupee, MessageCircle, Stethoscope, UsersRound } from 'lucide-react'
+import { BriefcaseMedical, ClipboardList, IndianRupee, MessageSquareText, Stethoscope, UsersRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
 import type { ClinicSummary } from '../api/types'
 import { Bars, Stat } from '../components/figures'
 import { Field, PageHead, QueryState } from '../components/ui'
+import { usePatientChannel } from '../lib/channel'
 import { formatRupees, today } from '../lib/format'
 
 export function OverviewPage() {
+  const { isEmail } = usePatientChannel()
   const [from, setFrom] = useState(() => `${today().slice(0, 8)}01`)
   const [to, setTo] = useState(() => today())
   const badRange = !!from && !!to && to < from
@@ -39,11 +41,11 @@ export function OverviewPage() {
             <Bars icon={BriefcaseMedical} title="Doctors" unit="Visits" extra={['Patients', 'Fees']}
               rows={s.doctors.map((d) => ({ key: d.doctorId, name: d.doctorName, count: d.visits, extra: [d.uniquePatients, formatRupees(d.fees)] }))} />
             <Bars icon={ClipboardList} title="Top diagnoses" unit="Cases" rows={s.topDiagnoses} />
-            <Bars icon={MessageCircle} title="WhatsApp messages" unit="Messages" rows={[
-              { name: 'Sent', count: s.whatsapp.sent },
-              { name: 'Delivered', count: s.whatsapp.delivered },
-              { name: 'Failed', count: s.whatsapp.failed },
-              { name: 'Not sent (off or no consent)', count: s.whatsapp.skipped },
+            <Bars icon={MessageSquareText} title="Messages to patients" unit="Messages" rows={[
+              { name: 'Sent', count: s.messages.sent },
+              ...(isEmail ? [] : [{ name: 'Delivered', count: s.messages.delivered }]),
+              { name: 'Failed', count: s.messages.failed },
+              { name: 'Not sent (off, no consent or no address)', count: s.messages.skipped },
             ]} />
           </div>
         </>

@@ -58,7 +58,7 @@ public class VisitService {
     private final OutboxService outbox;
     private final Clock clock;
 
-    /** One transaction for everything the doctor waits for; PDF, WhatsApp and reminder follow from the outbox. */
+    /** One transaction for everything the doctor waits for; PDF, message and reminder follow from the outbox. */
     @Transactional
     @Audited(action = AuditAction.CREATE, entity = "VISIT", id = "#result.visitId()")
     public VisitSavedResponse create(CreateVisitRequest req) {
@@ -137,13 +137,13 @@ public class VisitService {
     private VisitSavedResponse finish(Visit visit, Prescription prescription, boolean sendsPrescription) {
         outbox.record("VISIT", visit.getId(), Queues.VISIT_COMPLETED,
                 new VisitCompletedEvent(visit.getId(), visit.getClinicId()));
-        String whatsappStatus = !sendsPrescription ? null
-                : notificationService.canWhatsApp(visit.getClinicId(), visit.getPatient().getId())
+        String messageStatus = !sendsPrescription ? null
+                : notificationService.canMessage(visit.getClinicId(), visit.getPatient().getId())
                 ? "QUEUED" : "SKIPPED";
         return new VisitSavedResponse(visit.getId(), visit.getPatient().getId(),
                 prescription == null ? null : prescription.getId(),
                 prescription == null ? null : prescription.getEndDate(),
-                reminderService.preview(visit, prescription).orElse(null), whatsappStatus);
+                reminderService.preview(visit, prescription).orElse(null), messageStatus);
     }
 
     private void apply(Visit visit, VisitDetails d) {

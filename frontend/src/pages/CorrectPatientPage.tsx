@@ -7,6 +7,7 @@ import { useSession } from '../api/session'
 import type { PatientDetails, PatientSummary } from '../api/types'
 import { PatientFields } from '../components/PatientFields'
 import { Alert, PageHead, QueryState } from '../components/ui'
+import { usePatientChannel } from '../lib/channel'
 import { indianMobile } from '../lib/format'
 import { usePatientForm } from '../lib/patientForm'
 
@@ -29,8 +30,10 @@ function CorrectionForm({ patient }: { patient: PatientSummary }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const session = useSession()
+  const { isEmail } = usePatientChannel()
   const { fields, check } = usePatientForm({
     phone: indianMobile(patient.phone) ?? patient.phone, fullName: patient.fullName, gender: patient.gender ?? '', dateOfBirth: patient.dateOfBirth ?? '',
+    email: patient.email ?? '',
   })
   const back = session.status === 'signedIn' && session.user.role === 'DOCTOR' ? `/patients/${patient.id}` : '/'
 
@@ -53,7 +56,8 @@ function CorrectionForm({ patient }: { patient: PatientSummary }) {
       <p className="muted">{patient.mrn}. Only correct the same person here. Register another family member as a new patient.</p>
       <div className="grid">
         <PatientFields {...fields}
-          phoneHint="Prescriptions and reminders go to this number" />
+          phoneHint={isEmail ? undefined : 'Prescriptions and reminders go to this number'}
+          emailHint={isEmail ? 'Prescriptions and reminders go here, if the patient agreed' : undefined} />
       </div>
       <p className="hint">Messages that were already sent are not repeated. A doctor can send a prescription again from the visit.</p>
       {save.error && <Alert>{errorMessage(save.error)}</Alert>}

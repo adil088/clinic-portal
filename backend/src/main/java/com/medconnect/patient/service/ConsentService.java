@@ -44,12 +44,12 @@ public class ConsentService {
      * box may simply be ticked by default; that needs an explicit POST /patients/{id}/consents.
      */
     @Transactional
-    public void recordFromForm(UUID patientId, UUID clinicId, Boolean whatsappConsent) {
-        if (whatsappConsent == null) return;
-        var current = current(patientId, clinicId, Channel.WHATSAPP);
-        if (current.isPresent() && (current.get().isGranted() == whatsappConsent
+    public void recordFromForm(UUID patientId, UUID clinicId, Channel channel, Boolean granted) {
+        if (granted == null) return;
+        var current = current(patientId, clinicId, channel);
+        if (current.isPresent() && (current.get().isGranted() == granted
                 || current.get().getSource() == ConsentSource.PATIENT_REPLY_STOP)) return;
-        record(patientId, clinicId, Channel.WHATSAPP, whatsappConsent, ConsentSource.RECEPTION_FORM);
+        record(patientId, clinicId, channel, granted, ConsentSource.RECEPTION_FORM);
     }
 
     /** STOP covers everyone on this phone, at every clinic, because all clinics share the platform number. */

@@ -72,12 +72,12 @@
     </tr>
 </table>
 
-<h2>WhatsApp messages</h2>
+<h2>Messages to patients</h2>
 <table>
-    <tr><th>Sent</th><th>Delivered</th><th>Failed</th><th>Not sent (off or no consent)</th></tr>
+    <tr><th>Sent</th><th>Delivered (WhatsApp only)</th><th>Failed</th><th>Not sent (off, no consent or no address)</th></tr>
     <tr>
-        <td th:text="${s.whatsapp.sent}">0</td><td th:text="${s.whatsapp.delivered}">0</td>
-        <td th:text="${s.whatsapp.failed}">0</td><td th:text="${s.whatsapp.skipped}">0</td>
+        <td th:text="${s.messages.sent}">0</td><td th:text="${s.messages.delivered}">0</td>
+        <td th:text="${s.messages.failed}">0</td><td th:text="${s.messages.skipped}">0</td>
     </tr>
 </table>
 </body>

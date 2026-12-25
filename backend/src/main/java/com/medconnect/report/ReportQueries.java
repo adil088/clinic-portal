@@ -144,7 +144,7 @@ public class ReportQueries {
                 SELECT count(*) FILTER (WHERE n.sent_at IS NOT NULL), count(*) FILTER (WHERE n.delivered_at IS NOT NULL),
                        count(*) FILTER (WHERE n.status = 'FAILED'), count(*) FILTER (WHERE n.status = 'SKIPPED')
                 FROM notification n
-                WHERE n.clinic_id = :clinicId AND n.channel = 'WHATSAPP' AND n.created_at >= :from AND n.created_at < :to
+                WHERE n.clinic_id = :clinicId AND n.channel <> 'SMS' AND n.patient_id IS NOT NULL AND n.created_at >= :from AND n.created_at < :to
                 """ + doctor, params,
                 (rs, i) -> new Messaging(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4)));
     }

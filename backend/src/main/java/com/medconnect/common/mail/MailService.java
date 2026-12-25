@@ -1,5 +1,8 @@
 package com.medconnect.common.mail;
 
+import org.springframework.util.StringUtils;
+import java.io.UnsupportedEncodingException;
+import jakarta.mail.internet.InternetAddress;
 import com.medconnect.common.config.AppProperties;
 import jakarta.mail.MessagingException;
 import lombok.RequiredArgsConstructor;
@@ -17,14 +20,22 @@ import org.springframework.stereotype.Service;
 public class MailService {
     public record Attachment(String fileName, byte[] content) {}
 
+    /** Shown as the sender's name; answers go to replyTo, which may be null. The address stays the portal's own. */
+    public record Sender(String name, String replyTo) {}
+
     private final JavaMailSender mailSender;
     private final AppProperties props;
 
-    public void send(String to, String subject, String text, Attachment attachment) {
+    public void send(String to, String subject, String text, Attachment attachment, Sender sender) {
         try {
             var message = mailSender.createMimeMessage();
             var helper = new MimeMessageHelper(message, attachment != null, "UTF-8");
-            helper.setFrom(props.messaging().emailFrom());
+            var from = new InternetAddress(props.messaging().emailFrom());
+            if (sender != null) {
+                from.setPersonal(sender.name(), "UTF-8");
+                if (StringUtils.hasText(sender.replyTo())) helper.setReplyTo(sender.replyTo());
+            }
+            helper.setFrom(from);
             helper.setTo(to);
             helper.setSubject(subject);
             helper.setText(text);
@@ -32,7 +43,7 @@ public class MailService {
                 helper.addAttachment(attachment.fileName(), new ByteArrayResource(attachment.content()));
             }
             mailSender.send(message);
-        } catch (MessagingException e) {
+        } catch (MessagingException | UnsupportedEncodingException e) {
             throw new IllegalArgumentException("Could not build the email", e);
         }
     }
@@ -40,7 +51,7 @@ public class MailService {
     @Async
     public void sendAsync(String to, String subject, String text) {
         try {
-            send(to, subject, text, null);
+            send(to, subject, text, null, null);
         } catch (MailException | IllegalArgumentException e) {
             log.error("Sending '{}' email failed: {}", subject, e.getClass().getSimpleName());
         }

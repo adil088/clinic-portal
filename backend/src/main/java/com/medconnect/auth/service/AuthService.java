@@ -1,5 +1,6 @@
 package com.medconnect.auth.service;
 
+import com.medconnect.tenant.service.ClinicSettingService;
 import com.medconnect.audit.AuditAction;
 import com.medconnect.audit.AuditLogService;
 import com.medconnect.auth.dto.AuthDtos.LoginResponse;
@@ -33,6 +34,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class AuthService {
+    private final ClinicSettingService settingService;
     private final AppUserRepository users;
     private final RefreshTokenRepository refreshTokens;
     private final PasswordEncoder passwordEncoder;
@@ -159,6 +161,7 @@ public class AuthService {
         UUID doctorId = doctorService.findIdByUserId(user.getId()).orElse(null);
         return new TokenResponse(jwtService.issueAccessToken(user, doctorId), refresh,
                 props.security().accessTokenTtl().toSeconds(),
-                new UserInfo(user.getId(), user.getFullName(), user.getRole(), user.getClinicId(), doctorId));
+                new UserInfo(user.getId(), user.getFullName(), user.getRole(), user.getClinicId(), doctorId,
+                        user.getClinicId() == null ? null : settingService.get(user.getClinicId()).getPatientChannel()));
     }
 }

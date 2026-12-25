@@ -20,7 +20,7 @@ const TEMPLATE: Record<string, string> = {
 }
 const REASON: Record<string, string> = {
   NO_CONSENT: 'The patient has not agreed to these messages', CHANNEL_DISABLED: 'Turned off in the clinic settings',
-  CLINIC_SUSPENDED: 'The clinic account is suspended',
+  NO_ADDRESS: 'No email address is recorded for the patient', CLINIC_SUSPENDED: 'The clinic account is suspended',
 }
 const reason = (m: Message) => m.errorCode && (REASON[m.errorCode] ?? `${m.errorMessage ?? 'The message could not be delivered'} (${m.errorCode})`)
 
@@ -34,7 +34,7 @@ export function MessagesPage() {
   })
   return (
     <>
-      <PageHead title="Messages"><p className="muted">What was sent to patients and doctors. The text and most of the number are hidden for privacy.</p></PageHead>
+      <PageHead title="Messages"><p className="muted">What was sent to patients and doctors. The text and most of a patient's number or address are hidden for privacy.</p></PageHead>
       <div className="filters">
         <Field label="Show">
           {(p) => (
@@ -67,7 +67,7 @@ function MessageRow({ message: m }: { message: Message }) {
     <li className="entry">
       <Tile icon={m.channel === 'EMAIL' ? Mail : MessageCircle} />
       <div className="main">
-        <span><strong>{TEMPLATE[m.template] ?? m.template}</strong> <span className="muted">to {m.recipient}, {CHANNEL[m.channel]}</span></span>
+        <span><strong>{TEMPLATE[m.template] ?? m.template}</strong> <span className="muted">{m.recipient && `to ${m.recipient}, `}{CHANNEL[m.channel]}</span></span>
         <span className="muted"><Tag icon={LOOK[m.status][1]} tone={LOOK[m.status][0]}>{STATUS[m.status]}</Tag> {formatDateTime(m.createdAt)}</span>
         {reason(m) && <span>{reason(m)}</span>}
       </div>
