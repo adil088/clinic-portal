@@ -116,7 +116,8 @@ The **Overview** page is empty until the first visits are recorded.
 1. Check the clinic details and click **Save details**.
 2. Under **Messages and reminders** choose:
    - whether prescriptions and reminders are sent by email
-   - whether the diagnosis is printed on prescriptions (off at first, because families share phones)
+   - whether the diagnosis is printed on prescriptions (off at first, because others may read the message; a change
+     applies to new prescriptions)
    - how many days before the follow-up to remind the patient (2 at first), and at what time
    - the hours in which no reminders are sent
 3. Click **Save settings**.

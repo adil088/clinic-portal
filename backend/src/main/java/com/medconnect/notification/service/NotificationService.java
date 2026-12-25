@@ -48,8 +48,10 @@ public class NotificationService {
     @Transactional
     public NotificationResponse enqueue(NotificationRequest req) {
         notifications.lockKey(req.idempotencyKey());
-        return NotificationResponse.of(notifications.findByIdempotencyKey(req.idempotencyKey())
-                .orElseGet(() -> create(req)));
+        Notification n = notifications.findByIdempotencyKey(req.idempotencyKey()).orElse(null);
+        if (n == null) n = create(req);
+        else if (isUnsent(n)) retry(n);   // the key only stops a second copy, and there is no first one
+        return NotificationResponse.of(n);
     }
 
     private Notification create(NotificationRequest req) {
@@ -78,9 +80,16 @@ public class NotificationService {
     @Audited(action = AuditAction.UPDATE, entity = "NOTIFICATION", id = "#id")
     public NotificationResponse resend(UUID id) {
         Notification n = notifications.lockById(id).orElseThrow(() -> BusinessException.notFound("Notification"));
-        if (n.getStatus() != NotificationStatus.FAILED && n.getStatus() != NotificationStatus.SKIPPED) {
-            throw BusinessException.conflict("Only failed or skipped messages can be resent");
-        }
+        if (!isUnsent(n)) throw BusinessException.conflict("Only failed or skipped messages can be resent");
+        retry(n);
+        return NotificationResponse.of(n);
+    }
+
+    private static boolean isUnsent(Notification n) {
+        return n.getStatus() == NotificationStatus.FAILED || n.getStatus() == NotificationStatus.SKIPPED;
+    }
+
+    private void retry(Notification n) {
         // the clinic may have changed to another channel since
         if (n.getPatientId() != null && n.getChannel() != Channel.SMS) usePatientChannel(n);
         n.setStatus(NotificationStatus.PENDING);
@@ -89,7 +98,6 @@ public class NotificationService {
         n.setErrorCode(null);
         n.setErrorMessage(null);
         queueOrSkip(n);
-        return NotificationResponse.of(n);
     }
 
     @Transactional(readOnly = true)
