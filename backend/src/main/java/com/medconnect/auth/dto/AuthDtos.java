@@ -1,5 +1,6 @@
 package com.medconnect.auth.dto;
 
+import com.medconnect.notification.Channel;
 import com.medconnect.auth.entity.Role;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -47,5 +48,6 @@ public final class AuthDtos {
 
     public record TwoStepStatus(long recoveryCodesLeft) {}
 
-    public record UserInfo(UUID id, String fullName, Role role, UUID clinicId, UUID doctorId) {}
+    /** patientChannel: how the clinic sends messages to its patients; null for super admins. */
+    public record UserInfo(UUID id, String fullName, Role role, UUID clinicId, UUID doctorId, Channel patientChannel) {}
 }

@@ -1,6 +1,8 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { API, appCode, call, PASSWORD, setUpAdmin } from './twoStep'
 
+const MAIL = 'http://localhost:18025/api/v1'
+
 /** Each test gets its own clinic. */
 async function newClinic(request: APIRequestContext) {
   const tag = crypto.randomUUID().slice(0, 8)
@@ -14,6 +16,19 @@ async function newClinic(request: APIRequestContext) {
   await call(request, 'POST', '/clinic/users', { fullName: 'Dr. Asha Mehta', email: doctor, password: PASSWORD, role: 'DOCTOR', doctor: { registrationNo: 'MH-1' } }, admin)
   await call(request, 'POST', '/clinic/users', { fullName: 'Front Desk', email: desk, password: PASSWORD, role: 'RECEPTIONIST' }, admin)
   return { doctor, desk, admin: `admin-${tag}@test.local`, secret }
+}
+
+const emailOf = (phone: string) => `patient-${phone}@test.local`
+
+/** What arrived at the address, newest first. */
+async function inbox(request: APIRequestContext, address: string, count: number) {
+  let ids: string[] = []
+  await expect(async () => {
+    const found = await (await request.get(`${MAIL}/search`, { params: { query: `to:${address}` } })).json()
+    ids = found.messages.map((m: { ID: string }) => m.ID)
+    expect(ids).toHaveLength(count)
+  }).toPass({ timeout: 20_000 })
+  return Promise.all(ids.map(async (id) => (await request.get(`${MAIL}/message/${id}`)).json()))
 }
 
 const newPhone = () => `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`
@@ -38,7 +53,10 @@ async function register(page: Page, phone: string, name: string, consent = true)
   await page.getByLabel('Full name').fill(name)
   await page.getByLabel('Date of birth').fill('1988-04-12')
   await page.getByLabel('Sex').selectOption('MALE')
-  if (consent) await page.getByRole('checkbox').check()
+  if (consent) {
+    await page.getByLabel('Email', { exact: true }).fill(emailOf(phone))
+    await page.getByRole('checkbox').check()
+  }
   await page.getByRole('button', { name: 'Register' }).click()
 }
 
@@ -52,7 +70,7 @@ test('doctor registers a patient, records a visit, and edits it', async ({ page,
   const phone = newPhone()
   await register(page, phone, 'Ravi Kumar')
   await expect(page.getByRole('heading', { name: 'Ravi Kumar' })).toBeVisible()
-  await expect(page.getByText('WhatsApp messages are on')).toBeVisible()
+  await expect(page.getByText('Emails are on')).toBeVisible()
 
   await page.getByRole('button', { name: 'Edit allergies and conditions' }).click()
   await page.getByLabel('Allergies').fill('Penicillin')
@@ -87,7 +105,7 @@ test('doctor registers a patient, records a visit, and edits it', async ({ page,
   await shot('visit-form')
   await page.getByRole('button', { name: 'Save visit' }).click()
 
-  await expect(page.getByText('on its way to the patient on WhatsApp')).toBeVisible()
+  await expect(page.getByText('on its way to the patient by email')).toBeVisible()
   await expect(page.getByText('Follow-up reminder:')).toBeVisible()
   await expect(page.getByText('Dengue fever, Dehydration')).toBeVisible()
   await expect(page.getByText('Dolo 650 (650 mg)')).toBeVisible()
@@ -101,12 +119,23 @@ test('doctor registers a patient, records a visit, and edits it', async ({ page,
   const pdf = await request.get((await (await link).json()).data.url)
   expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-')
 
+  const [email] = await inbox(request, emailOf(phone), 1)
+  expect(email.From.Name).toMatch(/^Clinic /)
+  expect(email.Text).toContain('Hello Ravi Kumar,')
+  expect(email.Text).toContain('To stop these emails, tell the clinic.')
+  expect(email.Text).not.toContain('Dengue') // others may read the mailbox too
+  const attached = await request.get(`${MAIL}/message/${email.ID}/part/${email.Attachments[0].PartID}`)
+  expect((await attached.body()).subarray(0, 5).toString()).toBe('%PDF-')
+
   await page.getByRole('link', { name: 'Edit visit' }).click()
   await expect(page.getByLabel('Complaint')).toHaveValue('Fever for 3 days')
   await page.getByLabel('Days').fill('10')
   await page.getByRole('button', { name: 'Save changes' }).click()
   await expect(page.getByRole('heading', { name: 'Prescription (revised)' })).toBeVisible()
   await expect(page.getByText('10 days')).toBeVisible()
+  await page.getByRole('button', { name: 'Send again by email' }).click()
+  await expect(page.getByText('is being sent again')).toBeVisible()
+  await inbox(request, emailOf(phone), 3)
 
   await page.getByRole('link', { name: 'Patients' }).click()
   await page.getByLabel('Search by name or phone').fill('ravi')
@@ -185,7 +214,7 @@ test('an unsaved visit is protected, and failures keep the text', async ({ page,
   await medicine.getByLabel('Frequency').fill('sos')
   await medicine.getByLabel('Days').fill('3')
   await page.getByRole('button', { name: 'Save visit' }).click()
-  await expect(page.getByText('was not sent on WhatsApp')).toBeVisible()
+  await expect(page.getByText('was not sent by email')).toBeVisible()
 })
 
 test('fields refuse wrong input while typing', async ({ page, request }, info) => {
@@ -215,6 +244,29 @@ test('fields refuse wrong input while typing', async ({ page, request }, info) =
   await page.screenshot({ path: `test-results/shots/${info.project.name}-live-errors.png`, fullPage: true })
   await page.getByRole('button', { name: 'Register' }).click()
   await expect(page.getByRole('heading', { name: 'Register patient' })).toBeVisible()
+})
+
+test('emails need an address and the consent of the patient', async ({ page, request }) => {
+  const { doctor } = await newClinic(request)
+  await signIn(page, doctor)
+  await page.getByRole('link', { name: 'Register patient' }).click()
+  await page.getByLabel('Mobile number').fill(newPhone())
+  await page.getByLabel('Full name').fill('Sita Devi')
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Register' }).click()
+  await expect(page.getByText('Enter the email address, or remove the tick below')).toBeVisible()
+  await page.getByRole('checkbox').uncheck()
+  await page.getByRole('button', { name: 'Register' }).click()
+  await expect(page.getByText('Emails are off')).toBeVisible()
+  await page.getByRole('button', { name: 'Patient agrees, turn on' }).click()
+  await expect(page.getByText('Emails are on')).toBeVisible()
+  await expect(page.getByText('No email address is recorded')).toBeVisible()
+  await page.getByRole('link', { name: 'Add it' }).click()
+  await page.getByLabel('Email').fill('sita@test.local')
+  await page.getByRole('button', { name: 'Save details' }).click()
+  await expect(page.getByText('· sita@test.local ·')).toBeVisible()
+  await expect(page.getByText('No email address is recorded')).toHaveCount(0)
+  await noSideScroll(page)
 })
 
 test('receptionist registers patients but sees no medical data', async ({ page, request }) => {
@@ -282,7 +334,7 @@ test('doctor moves and cancels a reminder; reception sees who asked for a new da
   const { doctor, desk } = await newClinic(request)
   const token = (await call(request, 'POST', '/auth/login', { email: doctor, password: PASSWORD })).accessToken
   await call(request, 'POST', '/visits', {
-    patient: { phone: newPhone(), fullName: 'Ravi Kumar', whatsappConsent: true }, visitType: 'NEW',
+    patient: { phone: newPhone(), fullName: 'Ravi Kumar', email: 'ravi@test.local', messageConsent: true }, visitType: 'NEW',
     prescription: { items: [{ medicineName: 'Metformin', frequency: '1-0-1', durationDays: 30 }] },
   }, token)
   await signIn(page, doctor)
@@ -588,7 +640,7 @@ test('a forgotten password is replaced with an emailed code, even after too many
   await expect(page.getByRole('heading', { name: 'Set a new password' })).toBeVisible()
   let code = ''
   await expect(async () => {
-    const found = await (await request.get('http://localhost:18025/api/v1/search', { params: { query: `to:${doctor}` } })).json()
+    const found = await (await request.get(`${MAIL}/search`, { params: { query: `to:${doctor}` } })).json()
     code = /\d{8}/.exec(found.messages[0].Snippet)![0]
   }).toPass({ timeout: 10_000 })
 

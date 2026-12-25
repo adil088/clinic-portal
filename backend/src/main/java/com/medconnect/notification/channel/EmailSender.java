@@ -25,7 +25,7 @@ public class EmailSender implements MessageChannelSender {
         var attachment = m.documentKey() == null ? null
                 : new MailService.Attachment(m.documentFileName(), storage.get(m.documentKey()));
         try {
-            mail.send(m.to(), m.subject(), m.text(), attachment);
+            mail.send(m.to(), m.subject(), m.text(), attachment, m.mailSender());
             return SendResult.ok("mail-" + UUID.randomUUID());
         } catch (MailException e) {
             return SendResult.retry("SMTP_ERROR", e.getClass().getSimpleName());

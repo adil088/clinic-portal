@@ -20,5 +20,6 @@ public class MessageTemplate {
     private String providerTemplate;
     private String subject;
     private String body;
+    private String emailBody;
     private int paramCount;
 }

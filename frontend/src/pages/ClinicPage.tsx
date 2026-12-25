@@ -46,13 +46,13 @@ function Settings({ settings: s }: { settings: ClinicSettings }) {
     mutationFn: (form: FormData) => {
       const number = (name: string) => Number(form.get(name))
       return api.put<ClinicSettings>('/clinic/settings', {
-        ...s, // SMS and language are kept as they are: neither works yet, so neither is offered
+        ...s, // SMS, language and the channel are kept as they are: only email in English works so far
         reminderDaysBefore: number('reminderDaysBefore'),
         reminderSendHour: number('reminderSendHour'),
         quietHoursStart: number('quietHoursStart'),
         quietHoursEnd: number('quietHoursEnd'),
         skipPastReminders: !form.has('sendLateReminders'),
-        whatsappEnabled: form.has('whatsappEnabled'),
+        messagesEnabled: form.has('messagesEnabled'),
         includeDiagnosis: form.has('includeDiagnosis'),
       } satisfies ClinicSettings)
     },
@@ -62,12 +62,12 @@ function Settings({ settings: s }: { settings: ClinicSettings }) {
     <form className="card" onChange={() => save.reset()} onSubmit={(e) => { e.preventDefault(); save.mutate(new FormData(e.currentTarget)) }}>
       <h2><BellRing />Messages and reminders</h2>
       <label className="check">
-        <input type="checkbox" name="whatsappEnabled" defaultChecked={s.whatsappEnabled} />
-        <span>Send prescriptions and reminders on WhatsApp <span className="muted">(only to patients who agreed)</span></span>
+        <input type="checkbox" name="messagesEnabled" defaultChecked={s.messagesEnabled} />
+        <span>Send prescriptions and reminders {s.patientChannel === 'EMAIL' ? 'by email' : 'on WhatsApp'} <span className="muted">(only to patients who agreed)</span></span>
       </label>
       <label className="check">
         <input type="checkbox" name="includeDiagnosis" defaultChecked={s.includeDiagnosis} />
-        <span>Print the diagnosis on prescriptions <span className="muted">(anyone holding the phone or the paper can read it)</span></span>
+        <span>Print the diagnosis on prescriptions <span className="muted">(anyone who opens the message or holds the paper can read it)</span></span>
       </label>
       <div className="grid">
         <CheckedField label="Remind this many days before" rule={rules.number(0, 30)} name="reminderDaysBefore" required defaultValue={s.reminderDaysBefore} />

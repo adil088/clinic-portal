@@ -107,8 +107,8 @@ function AddPerson({ onClose }: { onClose: (person: StaffMember | null) => void 
       </Field>
       <div className="grid">
         <CheckedField label="Full name" rule={rules.personName} name="fullName" required autoComplete="off" />
-        <CheckedField label="Email" hint="Used to sign in" rule={rules.email} name="email" type="email" required autoComplete="off" />
-        <CheckedField label="Phone" hint={role === 'DOCTOR' ? 'Mobile; the monthly report is sent here on WhatsApp' : undefined} rule={rules.mobile} prefix="+91" name="phone" type="tel" autoComplete="off" />
+        <CheckedField label="Email" hint={role === 'DOCTOR' ? 'Used to sign in; the monthly report is sent here' : 'Used to sign in'} rule={rules.email} name="email" type="email" required autoComplete="off" />
+        <CheckedField label="Phone" hint="Mobile" rule={rules.mobile} prefix="+91" name="phone" type="tel" autoComplete="off" />
       </div>
       {role === 'DOCTOR' && <DoctorFields />}
       <FirstPassword />

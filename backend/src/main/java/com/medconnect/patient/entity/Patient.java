@@ -17,6 +17,7 @@ import java.time.LocalDate;
 @Setter
 public class Patient extends BaseEntity {
     private String phone;
+    private String email;
     private String fullName;
     @Enumerated(EnumType.STRING)
     private Gender gender;

@@ -1,5 +1,6 @@
 package com.medconnect.tenant.service;
 
+import com.medconnect.notification.Channel;
 import com.medconnect.audit.AuditAction;
 import com.medconnect.audit.Audited;
 import com.medconnect.common.exception.BusinessException;
@@ -25,13 +26,15 @@ public class ClinicSettingService {
     @Transactional
     @Audited(action = AuditAction.UPDATE, entity = "CLINIC_SETTING", id = "#clinicId")
     public SettingsDto update(UUID clinicId, SettingsDto dto) {
+        if (dto.patientChannel() == Channel.SMS) throw BusinessException.badRequest("Patients get email or WhatsApp messages");
         ClinicSetting s = get(clinicId);
         s.setReminderDaysBefore(dto.reminderDaysBefore());
         s.setReminderSendHour(dto.reminderSendHour());
         s.setQuietHoursStart(dto.quietHoursStart());
         s.setQuietHoursEnd(dto.quietHoursEnd());
         s.setSkipPastReminders(dto.skipPastReminders());
-        s.setWhatsappEnabled(dto.whatsappEnabled());
+        s.setMessagesEnabled(dto.messagesEnabled());
+        s.setPatientChannel(dto.patientChannel());
         s.setSmsFallbackEnabled(dto.smsFallbackEnabled());
         s.setIncludeDiagnosis(dto.includeDiagnosis());
         s.setDefaultLanguage(dto.defaultLanguage());

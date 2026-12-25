@@ -52,9 +52,9 @@ public final class VisitDtos {
         }
     }
 
-    /** whatsappStatus: QUEUED, SKIPPED (off or no consent) or null when there is no new prescription to send. */
+    /** messageStatus: QUEUED, SKIPPED (off, no consent or no address) or null when there is no new prescription to send. */
     public record VisitSavedResponse(UUID visitId, UUID patientId, UUID prescriptionId, LocalDate endDate,
-                                     OffsetDateTime reminderScheduledFor, String whatsappStatus) {}
+                                     OffsetDateTime reminderScheduledFor, String messageStatus) {}
 
     public record DiagnosisResponse(Long diseaseId, String icd10Code, String name, boolean primary) {
         static DiagnosisResponse of(VisitDiagnosis d) {

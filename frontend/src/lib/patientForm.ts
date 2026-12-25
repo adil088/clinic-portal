@@ -8,12 +8,13 @@ export interface PatientForm {
   fullName: string
   gender: Gender | ''
   dateOfBirth: string
+  email: string
 }
 
 export type PatientErrors = Partial<Record<keyof PatientForm, string>>
 
 /** `details` is what the server needs, or null if there are errors. */
-export function readPatient(form: PatientForm): { details: PatientDetails | null; errors: PatientErrors } {
+export function readPatient(form: PatientForm, needsEmail = false): { details: PatientDetails | null; errors: PatientErrors } {
   const phone = indianMobile(form.phone) ?? form.phone.trim()
   const fullName = form.fullName.trim()
   const errors: PatientErrors = {}
@@ -21,8 +22,10 @@ export function readPatient(form: PatientForm): { details: PatientDetails | null
   add('phone', phone ? problem(rules.mobile, phone) : 'Enter a 10-digit mobile number')
   add('fullName', fullName ? problem(rules.personName, fullName) : 'Enter the name')
   add('dateOfBirth', problem(rules.birthDate, form.dateOfBirth))
+  const email = form.email.trim()
+  add('email', !email && needsEmail ? 'Enter the email address, or remove the tick below' : problem(rules.email, email))
   if (Object.keys(errors).length) return { details: null, errors }
-  return { details: { phone, fullName, gender: form.gender || null, dateOfBirth: form.dateOfBirth || null }, errors }
+  return { details: { phone, fullName, gender: form.gender || null, dateOfBirth: form.dateOfBirth || null, email: email || null }, errors }
 }
 
 /** The form's state; an error disappears as soon as its field is changed. */
@@ -39,8 +42,8 @@ export function usePatientForm(initial: PatientForm) {
       },
     },
     /** Shows the errors, or returns what to send. */
-    check() {
-      const result = readPatient(form)
+    check(needsEmail = false) {
+      const result = readPatient(form, needsEmail)
       setErrors(result.errors)
       return result.details
     },

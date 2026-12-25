@@ -1,5 +1,10 @@
 package com.medconnect.notification.service;
 
+import org.springframework.util.StringUtils;
+import java.util.stream.Stream;
+import com.medconnect.common.mail.MailService;
+import com.medconnect.tenant.service.ClinicService;
+import com.medconnect.tenant.entity.Clinic;
 import com.medconnect.common.config.AppProperties;
 import com.medconnect.common.messaging.Queues;
 import com.medconnect.common.storage.StorageService;
@@ -55,6 +60,7 @@ public class NotificationDispatcher {
     private final NotificationService notificationService;
     private final ClinicSettingService settingService;
     private final PatientService patientService;
+    private final ClinicService clinicService;
     private final StorageService storage;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
@@ -65,7 +71,8 @@ public class NotificationDispatcher {
 
     public NotificationDispatcher(NotificationRepository notifications, MessageTemplateRepository templates,
                                   NotificationService notificationService, ClinicSettingService settingService,
-                                  PatientService patientService, StorageService storage,
+                                  PatientService patientService, ClinicService clinicService,
+                                  StorageService storage,
                                   ApplicationEventPublisher events, TransactionTemplate tx,
                                   MeterRegistry metrics, Clock clock, AppProperties props,
                                   List<MessageChannelSender> senders) {
@@ -74,6 +81,7 @@ public class NotificationDispatcher {
         this.notificationService = notificationService;
         this.settingService = settingService;
         this.patientService = patientService;
+        this.clinicService = clinicService;
         this.storage = storage;
         this.events = events;
         this.tx = tx;
@@ -112,7 +120,9 @@ public class NotificationDispatcher {
             notificationService.fallBackToSms(n);
             return null;
         }
-        MessageTemplate template = templates.findByCodeAndLanguage(n.getTemplateCode(), n.getLanguage())
+        boolean email = n.getChannel() == Channel.EMAIL;
+        // emails are written in English only so far
+        MessageTemplate template = templates.findByCodeAndLanguage(n.getTemplateCode(), email ? "en" : n.getLanguage())
                 .or(() -> templates.findByCodeAndLanguage(n.getTemplateCode(), "en"))
                 .orElseThrow(() -> new IllegalStateException("No template " + n.getTemplateCode()));
         if (n.getPatientId() != null) useCurrentDetails(n);
@@ -121,19 +131,31 @@ public class NotificationDispatcher {
         n.setLastAttemptAt(clock.instant());
 
         var payload = n.getPayload();
-        String text = render(template.getBody(), payload.params());
+        Clinic clinic = clinicService.get(n.getClinicId());
+        String text = render(email && template.getEmailBody() != null ? template.getEmailBody() : template.getBody(),
+                payload.params());
+        if (email && n.getPatientId() != null) text += signature(clinic);
         if (n.getChannel() == Channel.SMS && payload.documentKey() != null) {
             text += " " + storage.presignedUrl(payload.documentKey(), SMS_LINK_TTL);
         }
         return new Claim(n.getChannel(), new OutboundMessage(n.getRecipient(), template.getProviderTemplate(),
                 template.getLanguage(), payload.params(), template.getSubject(), text, payload.documentKey(),
-                payload.documentFileName(), settingService.get(n.getClinicId()).getWhatsappPhoneNumberId()));
+                payload.documentFileName(), settingService.get(n.getClinicId()).getWhatsappPhoneNumberId(),
+                n.getPatientId() == null ? null : new MailService.Sender(clinic.getName(), clinic.getEmail())));
+    }
+
+    /** Who writes, how to reach them, and how to end the emails: nobody reads answers to the portal's own address. */
+    private static String signature(Clinic clinic) {
+        String contact = Stream.of(clinic.getName(), clinic.getPhone(), clinic.getEmail()).filter(StringUtils::hasText)
+                .collect(Collectors.joining("\n"));
+        return "\n\n" + contact + "\n\n--\nYou get this email because you agreed to it at the clinic. "
+                + "To stop these emails, tell the clinic. If you are not the person named above, please delete it.";
     }
 
     /** A corrected number or name must also reach retries and messages that are sent again. */
     private void useCurrentDetails(Notification n) {
         Patient patient = patientService.getLink(n.getPatientId()).getPatient();
-        n.setRecipient(patient.getPhone());
+        n.setRecipient(n.getChannel() == Channel.EMAIL ? patient.getEmail() : patient.getPhone());
         var payload = n.getPayload();
         List<String> params = new ArrayList<>(payload.params());
         params.set(0, patient.getFullName());   // {1} in every template for patients

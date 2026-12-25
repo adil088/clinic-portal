@@ -6,6 +6,7 @@ import { api, errorMessage } from '../api/client'
 import { useSession } from '../api/session'
 import type { NotificationResult, Visit, VisitSaved } from '../api/types'
 import { Alert, PageHead, QueryState } from '../components/ui'
+import { usePatientChannel } from '../lib/channel'
 import { formatDateTime, formatDay, timingLabel, visitTypeLabel } from '../lib/format'
 
 const EDIT_WINDOW_MS = 24 * 60 * 60 * 1000
@@ -59,21 +60,23 @@ export function VisitPage() {
 }
 
 function SavedBanner({ saved }: { saved: VisitSaved }) {
+  const { by, isEmail } = usePatientChannel()
   return (
     <>
       <Alert kind="success">
         Visit saved.
-        {saved.whatsappStatus === 'QUEUED' && ' The prescription is on its way to the patient on WhatsApp.'}
+        {saved.messageStatus === 'QUEUED' && ` The prescription is on its way to the patient ${by}.`}
         {saved.reminderScheduledFor && ` Follow-up reminder: ${formatDateTime(saved.reminderScheduledFor)}.`}
       </Alert>
-      {saved.whatsappStatus === 'SKIPPED' && (
-        <Alert kind="warning">The prescription was not sent on WhatsApp, because the patient has not agreed or the clinic has turned it off. Print the PDF instead.</Alert>
+      {saved.messageStatus === 'SKIPPED' && (
+        <Alert kind="warning">The prescription was not sent {by}, because the patient has not agreed{isEmail && ', has no email address'} or the clinic has turned it off. Print the PDF instead.</Alert>
       )}
     </>
   )
 }
 
 function PrescriptionCard({ prescription }: { prescription: NonNullable<Visit['prescription']> }) {
+  const { by, messages, isEmail } = usePatientChannel()
   const pdf = useMutation({
     mutationFn: async () => {
       // opened during the click, otherwise the browser blocks it as a pop-up
@@ -106,11 +109,11 @@ function PrescriptionCard({ prescription }: { prescription: NonNullable<Visit['p
       </ul>
       {(pdf.error ?? resend.error) && <Alert>{errorMessage(pdf.error ?? resend.error)}</Alert>}
       {resend.data && (resend.data.status === 'SKIPPED' || resend.data.status === 'FAILED'
-        ? <Alert kind="warning">Not sent: the patient has not agreed to WhatsApp messages, or the clinic has turned them off.</Alert>
+        ? <Alert kind="warning">Not sent: the patient has not agreed to {messages}{isEmail && ', has no email address'}, or the clinic has turned them off.</Alert>
         : <Alert kind="success">The prescription is being sent again.</Alert>)}
       <div className="actions">
         <button type="button" disabled={pdf.isPending} onClick={() => pdf.mutate()}><FileText />{pdf.isPending ? 'Opening…' : 'Open PDF'}</button>
-        <button type="button" className="secondary" disabled={resend.isPending} onClick={() => resend.mutate()}><Send />Send again on WhatsApp</button>
+        <button type="button" className="secondary" disabled={resend.isPending} onClick={() => resend.mutate()}><Send />Send again {by}</button>
       </div>
     </section>
   )

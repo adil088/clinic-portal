@@ -14,7 +14,7 @@ AWS takes care of its encryption and backups.
 | Alerts | Email when the portal is down, the server fails, or the database is full or overloaded |
 
 List prices in Mumbai in December 2026: server about $16 and database about $15 a month. With disks, public address, uptime
-check and logs, expect roughly $45 a month before tax, plus WhatsApp messages.
+check and logs, expect roughly $45 a month before tax, plus a little for emails.
 
 ## First setup
 
@@ -55,7 +55,7 @@ addresses you verified), and under *SMTP settings* create SMTP credentials. Then
 | --- | --- |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | the SMTP credentials |
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | your first sign-in; a long, new password |
-| `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN` | from Meta; `none` until you have them, messages then show as failed |
+| `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN` | from Meta; `none` until you have them, patients get emails, so nothing is missing |
 | `WHATSAPP_APP_SECRET` | from Meta; until then the output of `openssl rand -hex 32`, never something guessable |
 | `WHATSAPP_VERIFY_TOKEN` | output of `openssl rand -hex 32`; you enter the same in Meta's webhook settings |
 

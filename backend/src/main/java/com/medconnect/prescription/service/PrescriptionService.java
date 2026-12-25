@@ -6,7 +6,6 @@ import com.medconnect.common.exception.BusinessException;
 import com.medconnect.common.storage.StorageService;
 import com.medconnect.common.tenant.TenantContext;
 import com.medconnect.common.util.DateUtil;
-import com.medconnect.notification.Channel;
 import com.medconnect.notification.ReferenceType;
 import com.medconnect.notification.TemplateCode;
 import com.medconnect.notification.dto.NotificationResponse;
@@ -119,8 +118,8 @@ public class PrescriptionService {
                     clinic.getName(),
                     DateUtil.display(LocalDate.ofInstant(rx.getVisit().getVisitDate(), clinic.zone())),
                     showDiagnosis ? diagnosis : "-", DateUtil.display(rx.getEndDate()));
-            return notificationService.enqueue(new NotificationRequest(rx.getPatient().getId(),
-                    rx.getVisit().getId(), rx.getPatient().getPhone(), Channel.WHATSAPP,
+            return notificationService.enqueue(NotificationRequest.toPatient(rx.getPatient().getId(),
+                    rx.getVisit().getId(),
                     rx.isRevised() ? TemplateCode.PRESCRIPTION_REVISED : TemplateCode.PRESCRIPTION_SHARED, params,
                     pdfKey, "Prescription.pdf", ReferenceType.PRESCRIPTION, id, idempotencyKey));
         });

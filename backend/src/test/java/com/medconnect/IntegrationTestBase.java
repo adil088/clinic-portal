@@ -226,7 +226,8 @@ public abstract class IntegrationTestBase {
 
     protected static Map<String, Object> settings(Map<String, Object> changes) {
         var all = new java.util.HashMap<String, Object>(Map.of("reminderDaysBefore", 2, "reminderSendHour", 10,
-                "quietHoursStart", 0, "quietHoursEnd", 0, "skipPastReminders", false, "whatsappEnabled", true,
+                "quietHoursStart", 0, "quietHoursEnd", 0, "skipPastReminders", false, "messagesEnabled", true,
+                "patientChannel", "WHATSAPP",
                 "smsFallbackEnabled", false, "includeDiagnosis", false, "defaultLanguage", "en"));
         all.putAll(changes);
         return all;
@@ -238,7 +239,7 @@ public abstract class IntegrationTestBase {
 
     protected static Map<String, Object> patient(String phone, String name, boolean consent) {
         return Map.of("phone", phone, "fullName", name, "gender", "MALE", "dateOfBirth", "1988-04-12",
-                "whatsappConsent", consent);
+                "messageConsent", consent);
     }
 
     protected static Map<String, Object> medicine(String name, int days) {

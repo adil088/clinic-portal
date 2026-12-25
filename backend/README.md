@@ -59,6 +59,8 @@ There are no defaults for these, so a missing one stops the app at startup:
   `provider_template` name. Prescription and report templates need a document header; the follow-up templates can
   have quick-reply buttons.
 - The proxy must pass the original `Host` header on, or browser calls are rejected as cross-origin.
+- Patients get emails unless `clinic_setting.patient_channel` is `WHATSAPP`; the rest of the Meta setup is needed only then.
+  A patient agrees to each channel separately, so after a change everyone has to be asked again.
 - Point Meta's webhook at `https://<host>/webhooks/whatsapp`.
 
 ## How it fits together

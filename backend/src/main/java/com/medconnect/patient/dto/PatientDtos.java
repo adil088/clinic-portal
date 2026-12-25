@@ -1,5 +1,6 @@
 package com.medconnect.patient.dto;
 
+import com.medconnect.common.validation.Checks.EmailAddress;
 import com.medconnect.common.validation.Checks.BirthDate;
 import com.medconnect.common.validation.Checks.PersonName;
 import com.medconnect.common.validation.Checks.Phone;
@@ -25,12 +26,14 @@ public final class PatientDtos {
                                @Size(max = 150) @PersonName String fullName,
                                Gender gender, @BirthDate LocalDate dateOfBirth,
                                @Pattern(regexp = BLOOD_GROUP, message = "must be like O+ or AB-") String bloodGroup,
-                               Boolean whatsappConsent) {}
+                               @Size(max = 150) @EmailAddress String email,
+                               Boolean messageConsent) {}
 
     /** Only what reception may see and change; the rest is in MedicalInfoRequest. */
     public record UpdatePatientRequest(@NotBlank @Size(max = 20) @Phone String phone,
                                        @NotBlank @Size(max = 150) @PersonName String fullName, Gender gender,
-                                       @BirthDate LocalDate dateOfBirth) {}
+                                       @BirthDate LocalDate dateOfBirth,
+                                       @Size(max = 150) @EmailAddress String email) {}
 
     public record MedicalInfoRequest(@Size(max = 5000) String allergies, @Size(max = 5000) String chronicNotes,
                                      @Pattern(regexp = BLOOD_GROUP, message = "must be like O+ or AB-") String bloodGroup,
@@ -39,24 +42,24 @@ public final class PatientDtos {
     public record ConsentRequest(@NotNull Channel channel, @NotNull Boolean granted) {}
 
     /** What reception may see: no clinical data. */
-    public record PatientSummary(UUID id, String mrn, String fullName, String phone, Gender gender,
-                                 LocalDate dateOfBirth, Instant lastVisitAt) {
+    public record PatientSummary(UUID id, String mrn, String fullName, String phone, String email,
+                                 Gender gender, LocalDate dateOfBirth, Instant lastVisitAt) {
         public static PatientSummary of(ClinicPatient cp) {
             var p = cp.getPatient();
-            return new PatientSummary(p.getId(), cp.getClinicMrn(), p.getFullName(), p.getPhone(), p.getGender(),
-                    p.getDateOfBirth(), cp.getLastVisitAt());
+            return new PatientSummary(p.getId(), cp.getClinicMrn(), p.getFullName(), p.getPhone(), p.getEmail(),
+                    p.getGender(), p.getDateOfBirth(), cp.getLastVisitAt());
         }
     }
 
-    public record PatientProfile(UUID id, String mrn, String fullName, String phone, Gender gender,
-                                 LocalDate dateOfBirth, String bloodGroup, String abhaId, String allergies,
-                                 String chronicNotes, boolean whatsappConsent, Instant firstVisitAt,
+    public record PatientProfile(UUID id, String mrn, String fullName, String phone, String email,
+                                 Gender gender, LocalDate dateOfBirth, String bloodGroup, String abhaId, String allergies,
+                                 String chronicNotes, boolean messageConsent, Instant firstVisitAt,
                                  Instant lastVisitAt) {
-        public static PatientProfile of(ClinicPatient cp, boolean whatsappConsent) {
+        public static PatientProfile of(ClinicPatient cp, boolean messageConsent) {
             var p = cp.getPatient();
-            return new PatientProfile(p.getId(), cp.getClinicMrn(), p.getFullName(), p.getPhone(), p.getGender(),
-                    p.getDateOfBirth(), p.getBloodGroup(), p.getAbhaId(), cp.getAllergies(), cp.getChronicNotes(),
-                    whatsappConsent, cp.getFirstVisitAt(), cp.getLastVisitAt());
+            return new PatientProfile(p.getId(), cp.getClinicMrn(), p.getFullName(), p.getPhone(), p.getEmail(),
+                    p.getGender(), p.getDateOfBirth(), p.getBloodGroup(), p.getAbhaId(), cp.getAllergies(), cp.getChronicNotes(),
+                    messageConsent, cp.getFirstVisitAt(), cp.getLastVisitAt());
         }
     }
 }

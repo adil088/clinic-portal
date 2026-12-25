@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BellRing, CalendarCheck, ChartColumn, ChevronLeft, ChevronRight, ClipboardList, FileSpreadsheet, FileText, IndianRupee, MessageCircle, Pill, RefreshCw, Stethoscope, TrendingUp, UsersRound } from 'lucide-react'
+import { BellRing, CalendarCheck, ChartColumn, ChevronLeft, ChevronRight, ClipboardList, FileSpreadsheet, FileText, IndianRupee, MessageSquareText, Pill, RefreshCw, Stethoscope, TrendingUp, UsersRound } from 'lucide-react'
 import { useState } from 'react'
 import { api, errorMessage } from '../api/client'
 import type { MonthlyReport } from '../api/types'
 import { Bars, Stat } from '../components/figures'
 import { Alert, Empty, Field, PageHead, QueryState } from '../components/ui'
+import { usePatientChannel } from '../lib/channel'
 import { formatMonth, formatRupees, recentMonths } from '../lib/format'
 
 const GENDERS: Record<string, string> = { MALE: 'Male', FEMALE: 'Female', OTHER: 'Other', UNKNOWN: 'Not recorded' }
@@ -75,7 +76,8 @@ function Report({ report: r, current }: { report: MonthlyReport; current: boolea
 }
 
 function Numbers({ report: r }: { report: MonthlyReport }) {
-  const { followUps, whatsapp } = r
+  const { followUps, messages } = r
+  const { isEmail } = usePatientChannel()
   return (
     <>
       <dl className="stats">
@@ -93,15 +95,14 @@ function Numbers({ report: r }: { report: MonthlyReport }) {
         <Bars icon={UsersRound} title="Patients by sex" unit="Patients" rows={r.genders.map((g) => ({ ...g, name: GENDERS[g.name] ?? g.name }))} />
         <Bars icon={BellRing} title="Follow-up reminders" unit="Patients" rows={[
           { name: 'Sent', count: followUps.reminded },
-          { name: 'Delivered', count: followUps.delivered },
-          { name: 'Read', count: followUps.read },
+          ...(isEmail ? [] : [{ name: 'Delivered', count: followUps.delivered }, { name: 'Read', count: followUps.read }]),
           { name: 'Came back within 7 days', count: followUps.returned },
         ]} />
-        <Bars icon={MessageCircle} title="WhatsApp messages" unit="Messages" rows={[
-          { name: 'Sent', count: whatsapp.sent },
-          { name: 'Delivered', count: whatsapp.delivered },
-          { name: 'Failed', count: whatsapp.failed },
-          { name: 'Not sent (off or no consent)', count: whatsapp.skipped },
+        <Bars icon={MessageSquareText} title="Messages to patients" unit="Messages" rows={[
+          { name: 'Sent', count: messages.sent },
+          ...(isEmail ? [] : [{ name: 'Delivered', count: messages.delivered }]),
+          { name: 'Failed', count: messages.failed },
+          { name: 'Not sent (off, no consent or no address)', count: messages.skipped },
         ]} />
       </div>
     </>

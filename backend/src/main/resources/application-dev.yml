@@ -12,11 +12,11 @@ spring:
     username: medconnect
     password: medconnect
   mail:
-    host: localhost
-    port: 1025
+    host: ${MAIL_HOST:localhost}                   # Mailpit, which only shows the emails
+    port: ${MAIL_PORT:1025}
     properties:
-      mail.smtp.auth: false
-      mail.smtp.starttls.enable: false
+      mail.smtp.auth: ${MAIL_AUTH:false}
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
 
 springdoc:
   api-docs.enabled: true
@@ -38,4 +38,4 @@ app:
     create-bucket: true
   messaging:
     provider: ${MESSAGING_PROVIDER:log}
-    email-from: no-reply@medconnect.local
+    email-from: ${EMAIL_FROM:no-reply@medconnect.local}

@@ -4,7 +4,7 @@ import { Logo } from './Logo'
 import { Tile } from './ui'
 
 const POINTS = [
-  { icon: FileText, title: 'Clear prescriptions', text: 'Printed neatly, or sent to the patient on WhatsApp.' },
+  { icon: FileText, title: 'Clear prescriptions', text: 'Printed neatly, or sent to the patient by email.' },
   { icon: BellRing, title: 'Follow-ups on time', text: 'Patients are reminded before their medicines run out.' },
   { icon: ShieldCheck, title: 'Private by design', text: 'Every clinic sees only its own patients.' },
 ]
