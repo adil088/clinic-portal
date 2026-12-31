@@ -24,7 +24,7 @@ let valid: string
 
 /** A server that, like the real one, accepts each refresh token once. */
 function server(url: string, init: RequestInit) {
-  if (url.endsWith('/auth/login')) return tokens(1)
+  if (url.endsWith('/auth/login/doctor')) return tokens(1)
   if (url.endsWith('/auth/refresh')) {
     const { refreshToken } = JSON.parse(init.body as string)
     if (refreshes.includes(refreshToken)) return reply(401, null)
@@ -41,7 +41,7 @@ beforeEach(async () => {
   refreshes = []
   valid = 'a1'
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => server(url, init)))
-  await login('a@b.c', 'pw')
+  await login('DOCTOR', 'a@b.c', 'pw')
 })
 
 test('parallel requests with an expired token refresh only once', async () => {
@@ -69,7 +69,7 @@ test('an admin is not signed in by the password alone', async () => {
   logout()
   const challenge = { challenge: 'c1', setup: null }
   vi.stubGlobal('fetch', vi.fn(async () => reply(200, challenge)))
-  await expect(login('a@b.c', 'pw')).resolves.toEqual(challenge)
+  await expect(login('CLINIC_ADMIN', 'a@b.c', 'pw')).resolves.toEqual(challenge)
   expect(getSession().status).toBe('signedOut')
   expect(storage.has('clinic-portal.refresh')).toBe(false)
 })

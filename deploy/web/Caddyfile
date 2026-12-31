@@ -19,7 +19,7 @@
 	rate_limit {
 		zone sign_in {
 			match {
-				path /api/v1/auth/login /api/v1/auth/login/* /api/v1/auth/forgot-password /api/v1/auth/reset-password
+				path /api/v1/auth/login/* /api/v1/auth/forgot-password /api/v1/auth/reset-password
 			}
 			key {remote_host}
 			events 30

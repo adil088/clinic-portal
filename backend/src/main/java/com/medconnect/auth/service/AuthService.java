@@ -9,6 +9,7 @@ import com.medconnect.auth.dto.AuthDtos.TwoStepResponse;
 import com.medconnect.auth.dto.AuthDtos.UserInfo;
 import com.medconnect.auth.entity.AppUser;
 import com.medconnect.auth.entity.RefreshToken;
+import com.medconnect.auth.entity.Role;
 import com.medconnect.auth.entity.UserStatus;
 import com.medconnect.auth.repository.AppUserRepository;
 import com.medconnect.auth.repository.RefreshTokenRepository;
@@ -26,7 +27,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
-import java.time.Duration;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
@@ -71,8 +71,9 @@ public class AuthService {
         limiter.reset(perAccount(email));
     }
 
+    /** Each role has its own sign-in; the limits on guessing are shared, so trying another one buys no more guesses. */
     @Transactional
-    public LoginResponse login(String email, String password, String ip) {
+    public LoginResponse login(Role role, String email, String password, String ip) {
         String normalized = UserService.normalizeEmail(email);
         String perSource = perSource(normalized, ip);
         String perAccount = perAccount(normalized);
@@ -95,6 +96,11 @@ public class AuthService {
         }
         rateLimiter.reset(perSource);
         rateLimiter.undo(perAccount);   // only failures count, whoever caused them
+        // only after the right password, so that nobody else learns what an account is
+        if (user.getRole() != role) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "This is not the sign-in for your account. Choose the one for: "
+                    + user.getRole().label);
+        }
         requireActive(user);
 
         return user.getRole().needsTwoSteps() ? twoStep.challenge(user) : startSession(user, ip);

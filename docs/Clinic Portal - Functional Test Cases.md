@@ -57,7 +57,7 @@ A new clinic starts with these settings: emails on, diagnosis not printed, remin
 
 ## 2. Sign-in and sign-out (AUTH)
 
-**Before:** Signed out. Doctor A1 exists.
+**Before:** Signed out. Doctor A1 exists. Choose the role of the person before each sign-in.
 
 | ID | Priority | Test case | Steps | Expected result | Result |
 | --- | --- | --- | --- | --- | --- |
@@ -78,6 +78,9 @@ A new clinic starts with these settings: emails on, diagnosis not printed, remin
 | AUTH-15 | P1 | No activity | Sign in and leave mouse, keyboard and touch alone for 10 minutes | After 9 minutes a warning counts down. After 10 minutes all tabs show the sign-in page with the reason. Signing in opens the same page again | Pass (automated) |
 | AUTH-16 | P2 | Stay signed in | When the warning appears, click **Stay signed in** or press a key | The warning goes away and the 10 minutes start again | Pass (automated) |
 | AUTH-17 | P1 | Browser closed | Sign in, close the browser, and open the portal after more than 10 minutes | The sign-in page opens | Pass (automated) |
+| AUTH-18 | P1 | Own sign-in for each role | Open the portal in a new browser, choose each role in turn and sign in with an account of that role | The page names the role. The sign-in works | Pass (automated) |
+| AUTH-19 | P1 | Sign-in of another role | Choose **Receptionist** and enter Doctor A1's email and right password | Refused; the message names the right sign-in. With a wrong password it says only "Email or password is wrong" | Pass (automated) |
+| AUTH-20 | P2 | Remembered role | Sign in as Reception A, sign out, and open the portal again | The receptionist sign-in opens. **Choose another sign-in** shows all four roles | Pass (automated) |
 
 ## 3. Two-step sign-in of admins (2FA)
 

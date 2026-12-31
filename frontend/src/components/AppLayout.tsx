@@ -3,6 +3,7 @@ import { Link, Navigate, NavLink, Outlet, ScrollRestoration, useLocation } from 
 import { logout, restoreSession } from '../api/client'
 import { followOtherTabs, getSession, useSession } from '../api/session'
 import type { Role } from '../api/types'
+import { roleLabel } from '../lib/roles'
 import { PatientSearchPage } from '../pages/PatientSearchPage'
 import { Bell, Building, ChartBar, ChatText, Dashboard, Gear, People, Refresh, SignOut, Spinner, WifiSlash, type Icon } from './icons'
 import { IdleGuard } from './IdleGuard'
@@ -15,7 +16,6 @@ const MENU: Record<Role, [path: string, label: string, icon: Icon][]> = {
   DOCTOR: [['/', 'Patients', People], ['/reminders', 'Reminders', Bell], ['/reports', 'Reports', ChartBar]],
   RECEPTIONIST: [['/', 'Patients', People], ['/reminders', 'Reminders', Bell]],
 }
-const ROLE: Record<Role, string> = { SUPER_ADMIN: 'Super admin', CLINIC_ADMIN: 'Clinic admin', DOCTOR: 'Doctor', RECEPTIONIST: 'Receptionist' }
 
 followOtherTabs()
 if (getSession().status === 'loading') void restoreSession()
@@ -55,7 +55,7 @@ export function AppLayout() {
         <div className="me">
           <Link to="/account" className="who">
             <Avatar name={user.fullName} />
-            <span><strong>{user.fullName}</strong><small>{ROLE[user.role]}</small><span className="sr">account</span></span>
+            <span><strong>{user.fullName}</strong><small>{roleLabel[user.role]}</small><span className="sr">account</span></span>
           </Link>
           <button type="button" className="ghost" onClick={logout}><SignOut /><span>Sign out</span></button>
         </div>

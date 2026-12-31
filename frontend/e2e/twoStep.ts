@@ -4,6 +4,10 @@ import { expect, type APIRequestContext } from '@playwright/test'
 export const PASSWORD = 'ChangeMe#12345'
 export const API = 'http://localhost:18080/api/v1'
 
+/** The tests name their accounts after the role. */
+export const roleOf = (email: string) =>
+  email === 'admin@medconnect.local' ? 'super-admin' : /^(admin|neha)-/.test(email) ? 'clinic-admin' : /^(desk|front)-/.test(email) ? 'receptionist' : 'doctor'
+
 /** What an authenticator app shows. Each code works once, so a second sign-in uses the next one. */
 export function appCode(secret: string, stepsAhead = 0) {
   const bits = [...secret.replace(/\s/g, '')].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('')
@@ -22,7 +26,7 @@ export async function call(request: APIRequestContext, method: 'POST', path: str
 
 /** First sign-in of an admin. */
 export async function setUpAdmin(request: APIRequestContext, email: string) {
-  const { challenge, setup } = await call(request, 'POST', '/auth/login', { email, password: PASSWORD })
+  const { challenge, setup } = await call(request, 'POST', `/auth/login/${roleOf(email)}`, { email, password: PASSWORD })
   const done = await call(request, 'POST', '/auth/login/verify', { challenge, code: appCode(setup.secret) })
   return { token: done.session.accessToken as string, secret: setup.secret as string, recoveryCodes: done.recoveryCodes as string[] }
 }
