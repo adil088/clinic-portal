@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Activity, ArrowLeft, ChevronRight, ClipboardPlus, Mail, MessageCircle, Pencil, Plus, Save, Siren, Stethoscope, TriangleAlert, UserRoundPen } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client'
 import type { Page, PatientProfile, VisitSummary } from '../api/types'
 import { CheckedField } from '../components/CheckedField'
+import { ArrowLeft, BloodDrop, CaretRight, Clipboard, Heartbeat, IdCard, Mail, Pencil, Person, PersonEdit, Phone, Plus, Save, Siren, Stethoscope, Warning, WhatsApp, type Icon } from '../components/icons'
 import { BloodGroupField } from '../components/PatientFields'
 import { Alert, Avatar, Empty, Pager, QueryState, Tile } from '../components/ui'
 import { usePatientChannel } from '../lib/channel'
@@ -35,18 +35,18 @@ function PatientView({ id }: { id: string }) {
       <Consent patient={patient} />
       <h2><Stethoscope />Visits</h2>
       <QueryState query={visits} />
-      {visits.data?.items.length === 0 && <Empty icon={ClipboardPlus}>No visits yet.</Empty>}
+      {visits.data?.items.length === 0 && <Empty icon={Clipboard}>No visits yet.</Empty>}
       {!!visits.data?.items.length && (
         <ul className="list">
           {visits.data.items.map((v) => (
             <li key={v.id}>
               <Link className="row" to={`/visits/${v.id}`}>
-                <Tile icon={v.visitType === 'EMERGENCY' ? Siren : Stethoscope} />
+                <Tile icon={v.visitType === 'EMERGENCY' ? Siren : Stethoscope} tone={v.visitType === 'EMERGENCY' ? 'rose' : 'teal'} />
                 <span className="main">
                   <strong>{v.diagnoses.map((d) => d.name).join(', ') || v.chiefComplaint || visitTypeLabel[v.visitType]}</strong>
                   <span className="muted">{formatDateTime(v.visitDate)} · {visitTypeLabel[v.visitType]} · {v.doctorName}</span>
                 </span>
-                <ChevronRight />
+                <CaretRight />
               </Link>
             </li>
           ))}
@@ -56,6 +56,11 @@ function PatientView({ id }: { id: string }) {
     </>
   )
 }
+
+const ABOUT: [Icon, string, (p: PatientProfile) => string | null][] = [
+  [Person, 'Age and sex', personLine], [BloodDrop, 'Blood group', (p) => p.bloodGroup], [Phone, 'Phone', (p) => p.phone],
+  [Mail, 'Email', (p) => p.email], [IdCard, 'Patient number', (p) => p.mrn],
+]
 
 function PatientHead({ patient }: { patient: PatientProfile }) {
   useEffect(() => {
@@ -68,8 +73,10 @@ function PatientHead({ patient }: { patient: PatientProfile }) {
         <Avatar name={patient.fullName} big />
         <div>
           <h1>{patient.fullName}</h1>
-          <p className="muted">{[personLine(patient), patient.bloodGroup, patient.phone, patient.email, patient.mrn].filter(Boolean).join(' · ')}</p>
-          <Link to={`/patients/${patient.id}/correct`} className="action"><UserRoundPen />Correct details</Link>
+          <ul className="about">
+            {ABOUT.map(([Icon, label, value]) => value(patient) && <li key={label}><Icon /><span className="sr">{label}: </span><span>{value(patient)}</span></li>)}
+          </ul>
+          <Link to={`/patients/${patient.id}/correct`} className="action"><PersonEdit />Correct details</Link>
         </div>
       </div>
       <Link className="button" to={`/patients/${patient.id}/visits/new`}><Plus />New visit</Link>
@@ -93,11 +100,11 @@ function MedicalInfo({ patient }: { patient: PatientProfile }) {
       <section className="card">
         <dl className="health">
           <div className={patient.allergies ? 'alarm' : ''}>
-            <dt><TriangleAlert />Allergies</dt>
+            <dt><Warning />Allergies</dt>
             <dd className={patient.allergies ? 'danger' : 'muted'}>{patient.allergies ?? 'None recorded'}</dd>
           </div>
           <div>
-            <dt><Activity />Long-term conditions</dt>
+            <dt><Heartbeat />Long-term conditions</dt>
             <dd className={patient.chronicNotes ? '' : 'muted'}>{patient.chronicNotes ?? 'None recorded'}</dd>
           </div>
         </dl>
@@ -136,7 +143,7 @@ function Consent({ patient }: { patient: PatientProfile }) {
   })
   return (
     <section className="card consent">
-      {isEmail ? <Mail /> : <MessageCircle />}
+      <Tile icon={isEmail ? Mail : WhatsApp} tone={agreed ? 'teal' : 'amber'} />
       <span>
         {agreed ? `${Messages} are on: the patient agreed.` : `${Messages} are off: no consent recorded.`}
         {noAddress && <> No email address is recorded. <Link to={`/patients/${patient.id}/correct`}>Add it</Link></>}

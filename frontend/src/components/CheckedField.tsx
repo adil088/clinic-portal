@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ComponentProps } from 'react'
 import { accept, problem, type Rule } from '../lib/rules'
-import { Field } from './ui'
+import type { Icon } from './icons'
+import { Field, PasswordInput } from './ui'
 
 type Passed = Pick<ComponentProps<'input'>, 'type' | 'name' | 'required' | 'placeholder' | 'autoComplete' | 'autoCapitalize' | 'autoFocus' | 'spellCheck' | 'list' | 'min' | 'max'>
 
@@ -8,8 +9,9 @@ type Passed = Pick<ComponentProps<'input'>, 'type' | 'name' | 'required' | 'plac
  * A text box that checks while typing. Give `value` and `onChange`, or `defaultValue` and `name` for a form that
  * is read as FormData; the browser does not submit such a form while a field has an error.
  */
-export function CheckedField({ label, hint, className, inputClass, rule, error, prefix, rows, value, defaultValue, onChange, ...input }: Passed & {
+export function CheckedField({ label, icon, hint, className, inputClass, rule, error, prefix, rows, value, defaultValue, onChange, ...input }: Passed & {
   label: string
+  icon?: Icon
   hint?: string
   className?: string
   inputClass?: string
@@ -73,9 +75,10 @@ export function CheckedField({ label, hint, className, inputClass, rule, error, 
     onInvalid: () => setLeft(true),
   }
   return (
-    <Field label={label} required={input.required} hint={hint} className={className} error={note ?? (left ? final : problem(rule, text, false)) ?? error}>
+    <Field label={label} icon={icon} required={input.required} hint={hint} className={className} error={note ?? (left ? final : problem(rule, text, false)) ?? error}>
       {(p) => rows
         ? <textarea {...p} {...props as object} rows={rows} />
+        : input.type === 'password' ? <PasswordInput {...p} {...props} />
         : prefix ? <div className="prefixed"><span aria-hidden="true">{prefix}</span><input {...p} {...props} /></div> : <input {...p} {...props} />}
     </Field>
   )

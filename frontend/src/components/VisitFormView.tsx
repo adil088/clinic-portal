@@ -1,4 +1,3 @@
-import { CalendarClock, ClipboardList, LoaderCircle, Pill, Plus, Save, Stethoscope, Trash2, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useBlocker } from 'react-router'
 import { api, errorMessage } from '../api/client'
@@ -8,6 +7,7 @@ import { latestFollowUp, rules, type Rule } from '../lib/rules'
 import { emptyItem, FREQUENCIES, toRequest, validateVisit, type Choice, type ItemForm, type VisitForm } from '../lib/visitForm'
 import { CheckedField } from './CheckedField'
 import { Combobox } from './Combobox'
+import { BloodPressure, Breath, Calendar, Clipboard, Pill, Plus, Prescription, Pulse, Save, Spinner, Stethoscope, Thermometer, Trash, Warning, Weight, X, type Icon } from './icons'
 import { Alert, Field } from './ui'
 
 const searchMedicines = async (q: string) =>
@@ -86,8 +86,8 @@ export function VisitFormView({ initial, submitLabel, onSave }: {
     }
   }
 
-  const vital = (key: 'bp' | 'pulse' | 'tempF' | 'weightKg' | 'spo2', label: string, placeholder?: string) => (
-    <CheckedField label={label} error={errors[key]} rule={key === 'bp' ? rules.bloodPressure : rules[key]} placeholder={placeholder}
+  const vital = (key: 'bp' | 'pulse' | 'tempF' | 'weightKg' | 'spo2', label: string, icon: Icon, placeholder?: string) => (
+    <CheckedField label={label} icon={icon} error={errors[key]} rule={key === 'bp' ? rules.bloodPressure : rules[key]} placeholder={placeholder}
       value={form[key]} onChange={(value) => set(key, value)} />
   )
   const area = (key: 'chiefComplaint' | 'symptoms' | 'advice' | 'clinicalNotes', label: string, rows: number, rule: Rule, hint?: string) => (
@@ -109,16 +109,16 @@ export function VisitFormView({ initial, submitLabel, onSave }: {
         {area('chiefComplaint', 'Complaint', 2, rules.printable(5000))}
         {area('symptoms', 'Symptoms and findings', 2, rules.anyText(5000))}
         <div className="vitals">
-          {vital('bp', 'BP (mmHg)', '120/80')}
-          {vital('pulse', 'Pulse (/min)')}
-          {vital('tempF', 'Temp (°F)')}
-          {vital('weightKg', 'Weight (kg)')}
-          {vital('spo2', 'SpO₂ (%)')}
+          {vital('bp', 'BP (mmHg)', BloodPressure, '120/80')}
+          {vital('pulse', 'Pulse (/min)', Pulse)}
+          {vital('tempF', 'Temp (°F)', Thermometer)}
+          {vital('weightKg', 'Weight (kg)', Weight)}
+          {vital('spo2', 'SpO₂ (%)', Breath)}
         </div>
       </section>
 
       <section className="card">
-        <h2><ClipboardList />Diagnosis</h2>
+        <h2><Clipboard />Diagnosis</h2>
         {form.diagnoses.length > 0 && (
           <ul className="chips">
             {form.diagnoses.map((d, i) => (
@@ -135,12 +135,12 @@ export function VisitFormView({ initial, submitLabel, onSave }: {
       </section>
 
       <section className="card">
-        <h2><Pill />Prescription</h2>
+        <h2><Prescription />Prescription</h2>
         {form.items.map((item, index) => {
           const error = (field: string) => errors[`item-${item.key}-${field}`]
           return (
             <fieldset key={item.key} className="medicine">
-              <legend>Medicine {index + 1}</legend>
+              <legend><Pill />Medicine {index + 1}</legend>
               <Field label="Medicine" className="wide" error={unprintable(item.medicine.text) ?? error('medicine')}>
                 {(p) => <Combobox field={p} value={item.medicine} queryKey="medicines" search={searchMedicines} onChange={(medicine) => setItem(item.key, { medicine })} placeholder="Brand or generic name" />}
               </Field>
@@ -162,7 +162,7 @@ export function VisitFormView({ initial, submitLabel, onSave }: {
                 value={item.quantity} onChange={(quantity) => setItem(item.key, { quantity })} />
               <CheckedField label="Instructions" className="wide" error={error('instructions')} rule={rules.printable(300)}
                 value={item.instructions} onChange={(instructions) => setItem(item.key, { instructions })} />
-              <button type="button" className="link remove" aria-label={`Remove medicine ${index + 1}`} onClick={() => set('items', form.items.filter((i) => i.key !== item.key))}><Trash2 />Remove</button>
+              <button type="button" className="link remove" aria-label={`Remove medicine ${index + 1}`} onClick={() => set('items', form.items.filter((i) => i.key !== item.key))}><Trash />Remove</button>
             </fieldset>
           )
         })}
@@ -171,7 +171,7 @@ export function VisitFormView({ initial, submitLabel, onSave }: {
       </section>
 
       <section className="card">
-        <h2><CalendarClock />Advice and follow-up</h2>
+        <h2><Calendar />Advice and follow-up</h2>
         {area('advice', 'Advice for the patient', 2, rules.printable(5000), 'Printed on the prescription')}
         {area('clinicalNotes', 'Private notes', 3, rules.anyText(20_000), 'Only for doctors of this clinic; never printed or sent')}
         <CheckedField label="Follow-up date" error={errors.followUpDate} rule={rules.followUp(initial.followUpDate)}
@@ -181,12 +181,12 @@ export function VisitFormView({ initial, submitLabel, onSave }: {
 
       {failure && <Alert>{failure}</Alert>}
       {Object.keys(errors).length > 0 && <Alert>Some fields need attention. They are marked above.</Alert>}
-      <div className="actions save-bar"><button type="submit" disabled={saving}>{saving ? <LoaderCircle className="spin" /> : <Save />}{saving ? 'Saving…' : submitLabel}</button></div>
+      <div className="actions save-bar"><button type="submit" disabled={saving}>{saving ? <Spinner className="spin" /> : <Save />}{saving ? 'Saving…' : submitLabel}</button></div>
 
       {blocker.state === 'blocked' && (
         <div className="overlay">
           <div role="alertdialog" aria-modal="true" aria-labelledby="leave-title" className="card dialog">
-            <h2 id="leave-title"><TriangleAlert />Leave without saving?</h2>
+            <h2 id="leave-title"><Warning />Leave without saving?</h2>
             <p>What you entered for this visit will be lost.</p>
             <div className="actions">
               <button type="button" autoFocus onClick={() => blocker.reset()}>Keep writing</button>

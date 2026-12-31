@@ -1,10 +1,10 @@
-import { Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ClinicDetails, DoctorDetails } from '../api/types'
 import { suggestPassword, texts } from '../lib/forms'
 import { rules } from '../lib/rules'
 import { CheckedField } from './CheckedField'
-import { Field } from './ui'
+import { Wand } from './icons'
+import { Field, PasswordInput } from './ui'
 
 /** The first password of someone else, so it is readable: the admin has to pass it on. */
 export function FirstPassword() {
@@ -13,7 +13,7 @@ export function FirstPassword() {
     <>
       <CheckedField label="First password" hint="At least 10 characters. Give it to them; they can change it in their account."
         rule={rules.newPassword} required name="password" autoComplete="off" spellCheck={false} value={value} onChange={setValue} />
-      <div className="field"><button type="button" className="link" onClick={() => setValue(suggestPassword())}><Sparkles />Suggest a password</button></div>
+      <div className="field"><button type="button" className="link" onClick={() => setValue(suggestPassword())}><Wand />Suggest a password</button></div>
     </>
   )
 }
@@ -30,7 +30,7 @@ export function NewPasswordFields() {
       <CheckedField label="New password" hint="At least 10 characters" rule={rules.newPassword}
         required name="new" type="password" autoComplete="new-password" value={value} onChange={setValue} />
       <Field label="Repeat new password" required error={repeat && !value.startsWith(repeat) ? different : undefined}>
-        {(p) => <input {...p} ref={repeatRef} type="password" required autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} />}
+        {(p) => <PasswordInput {...p} ref={repeatRef} required autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} />}
       </Field>
     </>
   )

@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { UserRoundPlus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { api, errorMessage } from '../api/client'
 import { useSession } from '../api/session'
 import type { PatientSummary, RegisterPatient } from '../api/types'
+import { PersonAdd } from '../components/icons'
 import { BloodGroupField, PatientFields } from '../components/PatientFields'
 import { Alert, PageHead } from '../components/ui'
 import { usePatientChannel } from '../lib/channel'
@@ -57,7 +57,7 @@ export function NewPatientPage() {
           <span>The patient agrees to receive prescriptions and reminders {by}</span>
         </label>
         {register.error && <Alert>{errorMessage(register.error)}</Alert>}
-        <div className="actions"><button type="submit" disabled={register.isPending}><UserRoundPlus />{register.isPending ? 'Saving…' : 'Register'}</button></div>
+        <div className="actions"><button type="submit" disabled={register.isPending}><PersonAdd />{register.isPending ? 'Saving…' : 'Register'}</button></div>
       </form>
     </>
   )

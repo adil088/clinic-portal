@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BellOff, BellRing, CalendarClock } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client'
 import { useSession } from '../api/session'
 import type { Page, Reminder, ReminderStatus } from '../api/types'
+import { Bell, BellSlash, Calendar } from '../components/icons'
 import { Alert, Avatar, Empty, Field, PageHead, Pager, QueryState } from '../components/ui'
 import { usePatientChannel } from '../lib/channel'
 import { formatDateTime, formatDay, toLocalInput } from '../lib/format'
@@ -92,7 +92,7 @@ export function RemindersPage() {
       </div>
       {!badRange && <QueryState query={query} />}
       {!badRange && query.data && (query.data.items.length === 0
-        ? <Empty icon={BellRing}>{VIEWS[view].empty}{(from || to) && ' in this period'}.</Empty>
+        ? <Empty icon={Bell}>{VIEWS[view].empty}{(from || to) && ' in this period'}.</Empty>
         : <ul className="list">{query.data.items.map((r) => <ReminderRow key={r.id} reminder={r} isDoctor={isDoctor} />)}</ul>)}
       {!badRange && query.data && <Pager page={page} totalPages={query.data.totalPages} onChange={setPage} />}
     </>
@@ -145,8 +145,8 @@ function ReminderRow({ reminder: r, isDoctor }: { reminder: Reminder; isDoctor: 
             setTimeError(undefined)
             change.reset()
             setMode('time')
-          }}><CalendarClock />{r.sentAt || !open ? 'Send another' : 'Change time'}</button>
-          {open && <button type="button" className="link" onClick={() => { change.reset(); setMode('cancel') }}><BellOff />Cancel reminder</button>}
+          }}><Calendar />{r.sentAt || !open ? 'Send another' : 'Change time'}</button>
+          {open && <button type="button" className="link remove" onClick={() => { change.reset(); setMode('cancel') }}><BellSlash />Cancel reminder</button>}
         </div>
       )}
       {mode === 'time' && (
@@ -164,7 +164,7 @@ function ReminderRow({ reminder: r, isDoctor }: { reminder: Reminder; isDoctor: 
         <div className="below panel">
           <p>No reminder will be sent to {r.patientName}.</p>
           <div className="actions">
-            <button type="button" autoFocus disabled={change.isPending} onClick={() => change.mutate({ action: 'CANCEL' })}>Yes, cancel it</button>
+            <button type="button" className="danger" autoFocus disabled={change.isPending} onClick={() => change.mutate({ action: 'CANCEL' })}>Yes, cancel it</button>
             <button type="button" className="secondary" onClick={() => setMode('view')}>Keep it</button>
           </div>
         </div>

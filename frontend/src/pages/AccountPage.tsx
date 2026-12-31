@@ -1,11 +1,11 @@
-import { KeyRound, RefreshCw, Save, ShieldCheck, Signature, Stethoscope } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage } from '../api/client'
 import { signedOut, useSession } from '../api/session'
 import type { DoctorProfile } from '../api/types'
 import { DoctorFields, NewPasswordFields, readDoctor } from '../components/adminFields'
 import { CheckedField } from '../components/CheckedField'
-import { Alert, Field, PageHead, QueryState } from '../components/ui'
+import { Key, Refresh, Save, ShieldCheck, Signature, Stethoscope } from '../components/icons'
+import { Alert, Field, PageHead, PasswordInput, QueryState } from '../components/ui'
 import { rules } from '../lib/rules'
 
 export function AccountPage() {
@@ -97,7 +97,7 @@ function TwoStepSettings() {
       <CheckedField label="Current code" hint="From the authenticator app, or a recovery code" inputClass="narrow" rule={rules.signInCode}
         name="code" autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} required />
       {reset.error && <Alert>{errorMessage(reset.error)}</Alert>}
-      <button type="submit" disabled={reset.isPending}><RefreshCw />Set up again</button>
+      <button type="submit" disabled={reset.isPending}><Refresh />Set up again</button>
     </form>
   )
 }
@@ -114,14 +114,14 @@ function ChangePassword() {
       const form = new FormData(e.currentTarget)
       change.mutate({ currentPassword: String(form.get('current')), newPassword: String(form.get('new')) })
     }}>
-      <h2><KeyRound />Change password</h2>
+      <h2><Key />Change password</h2>
       <p className="muted">You will be signed out on all devices.</p>
       <div className="grid">
-        <Field label="Current password" required>{(p) => <input {...p} name="current" type="password" required maxLength={200} autoComplete="current-password" />}</Field>
+        <Field label="Current password" required>{(p) => <PasswordInput {...p} name="current" required maxLength={200} autoComplete="current-password" />}</Field>
         <NewPasswordFields />
       </div>
       {change.error && <Alert>{errorMessage(change.error)}</Alert>}
-      <button type="submit" disabled={change.isPending}><KeyRound />Change password</button>
+      <button type="submit" disabled={change.isPending}><Key />Change password</button>
     </form>
   )
 }

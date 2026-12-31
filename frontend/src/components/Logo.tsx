@@ -1,3 +1,3 @@
-import { HeartPulse } from 'lucide-react'
+import { Heartbeat } from './icons'
 
-export const Logo = () => <><span className="logo"><HeartPulse /></span>Clinic Portal</>
+export const Logo = () => <><span className="logo"><Heartbeat /></span>Clinic Portal</>

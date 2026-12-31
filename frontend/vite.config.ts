@@ -32,7 +32,7 @@ export default defineConfig({
         name: 'Clinic Portal',
         short_name: 'Clinic',
         theme_color: '#123b63',
-        background_color: '#eaf5f7',
+        background_color: '#f2f6f8',
         display: 'standalone',
         icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
       },

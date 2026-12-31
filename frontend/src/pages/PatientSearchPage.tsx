@@ -1,10 +1,10 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { ChevronRight, Search, UserRoundPen, UserRoundPlus, UserRoundSearch } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api } from '../api/client'
 import { useSession } from '../api/session'
 import type { Page, PatientSummary } from '../api/types'
+import { CaretRight, PersonAdd, PersonEdit, PersonSearch, Search } from '../components/icons'
 import { Alert, Avatar, Empty, Field, PageHead, Pager, QueryState } from '../components/ui'
 import { formatDate, indianMobile, personLine } from '../lib/format'
 
@@ -37,7 +37,7 @@ export function PatientSearchPage() {
 
   return (
     <>
-      <PageHead title="Patients" actions={<Link className="button" to="/patients/new" state={{ query: text.trim() }}><UserRoundPlus />Register patient</Link>}>
+      <PageHead title="Patients" actions={<Link className="button" to="/patients/new" state={{ query: text.trim() }}><PersonAdd />Register patient</Link>}>
         <p className="muted">Search first, so that nobody is registered twice.</p>
       </PageHead>
       {notice && <Alert kind="success">{notice}</Alert>}
@@ -46,7 +46,7 @@ export function PatientSearchPage() {
       </Field>
       {enabled && <QueryState query={query} />}
       {enabled && query.data && (query.data.items.length === 0
-        ? <Empty icon={UserRoundSearch}>No patient of this clinic matches “{term}”.</Empty>
+        ? <Empty icon={PersonSearch}>No patient of this clinic matches “{term}”.</Empty>
         : (
           <ul className="list">
             {query.data.items.map((patient) => {
@@ -60,11 +60,11 @@ export function PatientSearchPage() {
                 </>
               )
               return isDoctor
-                ? <li key={patient.id}><Link className="row" to={`/patients/${patient.id}`}>{content}<ChevronRight /></Link></li>
+                ? <li key={patient.id}><Link className="row" to={`/patients/${patient.id}`}>{content}<CaretRight /></Link></li>
                 : (
                   <li key={patient.id} className="entry">
                     {content}
-                    <Link to={`/patients/${patient.id}/correct`} className="action" aria-label={`Correct details of ${patient.fullName}`}><UserRoundPen />Correct details</Link>
+                    <Link to={`/patients/${patient.id}/correct`} className="action" aria-label={`Correct details of ${patient.fullName}`}><PersonEdit />Correct details</Link>
                   </li>
                 )
             })}

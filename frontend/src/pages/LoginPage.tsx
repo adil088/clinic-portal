@@ -1,4 +1,3 @@
-import { LoaderCircle, LogIn } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { errorMessage, login } from '../api/client'
@@ -6,7 +5,8 @@ import { useSession } from '../api/session'
 import type { TwoStepChallenge } from '../api/types'
 import { AuthLayout } from '../components/AuthLayout'
 import { CheckedField } from '../components/CheckedField'
-import { Alert, Field } from '../components/ui'
+import { SignIn, Spinner } from '../components/icons'
+import { Alert, Field, PasswordInput } from '../components/ui'
 import { rules } from '../lib/rules'
 import { TwoStep } from './TwoStep'
 
@@ -54,9 +54,9 @@ export function LoginPage() {
         {error && <Alert>{error}</Alert>}
         <CheckedField label="Email" rule={rules.email} type="email" autoComplete="username" required autoFocus value={email} onChange={setEmail} />
         <Field label="Password" required>
-          {(p) => <input {...p} type="password" autoComplete="current-password" required maxLength={200} value={password} onChange={(e) => setPassword(e.target.value)} />}
+          {(p) => <PasswordInput {...p} autoComplete="current-password" required maxLength={200} value={password} onChange={(e) => setPassword(e.target.value)} />}
         </Field>
-        <button type="submit" disabled={busy}>{busy ? <LoaderCircle className="spin" /> : <LogIn />}{busy ? 'Signing in…' : 'Sign in'}</button>
+        <button type="submit" disabled={busy}>{busy ? <Spinner className="spin" /> : <SignIn />}{busy ? 'Signing in…' : 'Sign in'}</button>
         <p className="after"><Link to="/forgot-password" state={{ email }}>Forgot password?</Link></p>
       </form>
     </AuthLayout>
