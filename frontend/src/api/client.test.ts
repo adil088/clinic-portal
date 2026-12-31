@@ -10,6 +10,7 @@ vi.stubGlobal('navigator', {}) // no Web Locks: covers the in-page fallback
 
 const { api, login, logout, restoreSession } = await import('./client')
 const { getSession } = await import('./session')
+const { IDLE_LIMIT_MS, idleFor, markActive } = await import('../lib/idle')
 
 const user = { id: 'u1', fullName: 'Dr Rao', role: 'DOCTOR', clinicId: 'c1', doctorId: 'd1' }
 const reply = (status: number, data: unknown) =>
@@ -54,14 +55,14 @@ test('a rejected refresh token signs out', async () => {
   refreshes = ['r1']
   await expect(api.get('/1')).rejects.toThrow()
   expect(getSession().status).toBe('signedOut')
-  expect(storage.size).toBe(0)
+  expect(storage.has('clinic-portal.refresh')).toBe(false)
 })
 
 test('losing the network keeps the login', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))))
   await restoreSession()
   expect(getSession().status).toBe('offline')
-  expect(storage.size).toBe(1)
+  expect(storage.has('clinic-portal.refresh')).toBe(true)
 })
 
 test('an admin is not signed in by the password alone', async () => {
@@ -70,5 +71,31 @@ test('an admin is not signed in by the password alone', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => reply(200, challenge)))
   await expect(login('a@b.c', 'pw')).resolves.toEqual(challenge)
   expect(getSession().status).toBe('signedOut')
-  expect(storage.size).toBe(0)
+  expect(storage.has('clinic-portal.refresh')).toBe(false)
+})
+
+test('after 10 minutes without activity the login is ended, not renewed', async () => {
+  valid = 'none' // the access token has expired and a background question comes in
+  markActive(Date.now() - IDLE_LIMIT_MS)
+  await expect(api.get('/1')).rejects.toThrow('Please sign in again')
+  expect(refreshes).toEqual([])
+  expect(getSession()).toMatchObject({ status: 'signedOut', notice: expect.stringContaining('10 minutes') })
+  expect(vi.mocked(fetch).mock.calls.at(-1)).toMatchObject(['/api/v1/auth/logout', { body: '{"refreshToken":"r1"}' }])
+})
+
+test('opening the portal again soon goes on, later it asks for the password', async () => {
+  markActive(Date.now() - IDLE_LIMIT_MS + 5000)
+  await restoreSession()
+  expect(getSession().status).toBe('signedIn')
+  expect(idleFor()).toBeLessThan(1000)
+  markActive(Date.now() - IDLE_LIMIT_MS)
+  await restoreSession()
+  expect(getSession().status).toBe('signedOut')
+})
+
+test('renewing in the background is not activity', async () => {
+  markActive(Date.now() - 60_000)
+  valid = 'none'
+  await api.get('/1')
+  expect(idleFor()).toBeGreaterThanOrEqual(60_000)
 })

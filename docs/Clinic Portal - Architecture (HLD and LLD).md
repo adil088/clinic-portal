@@ -90,7 +90,7 @@ The notification module (highlighted) is the only part that talks to WhatsApp: i
 | Layer | Choice | Why |
 | --- | --- | --- |
 | Language / framework | Java 21, Spring Boot 3.x | Virtual threads, records, mature ecosystem |
-| Security | Spring Security 6 + JWT (access 15 min, refresh 7 days), BCrypt | Stateless auth, role and tenant claims in token |
+| Security | Spring Security 6 + JWT (access 15 min, refresh 30 min, sign-out after 10 min without activity), BCrypt | Stateless auth, role and tenant claims in token |
 | Persistence | Spring Data JPA (Hibernate), PostgreSQL 16 | Relational data, JSONB for flexible vitals, strong reporting SQL |
 | Migrations | Flyway | Versioned schema |
 | Cache / locks / rate limit | Redis | Patient lookup cache, OTP, distributed locks for schedulers |

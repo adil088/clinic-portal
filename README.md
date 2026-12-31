@@ -217,7 +217,7 @@ cancelled.
 | Move to a new phone (admins) | Click your name, enter a current or recovery code, **Set up again** |
 | Help a clinic admin who lost phone and recovery codes | Super admin: **Clinics**, **Admin lost phone**. Call them first to be sure it is really them |
 | Turn emails on or off for a patient | Doctor: open the patient, **Turn off** or **Patient agrees, turn on** |
-| Use a shared computer | Always click **Sign out** when you leave |
+| Use a shared computer | Always click **Sign out** when you leave. If you forget, the portal signs you out after 10 minutes without mouse, keyboard or touch |
 
 ## When something does not work
 
@@ -225,6 +225,7 @@ cancelled.
 | --- | --- |
 | "Email or password is wrong" | Check both. After 5 wrong tries, wait 15 minutes or use **Forgot password?** |
 | "The code is wrong or was already used" | Wait for the next code. If it keeps failing, set the phone's time to automatic |
+| "You were signed out after 10 minutes without activity" | Sign in again; the same page opens. A warning comes one minute before. A visit that was not saved is lost |
 | "This account is disabled" | The clinic admin disabled the account, or the super admin suspended the clinic |
 | A prescription was not sent | The patient has not agreed, has no email address, or messages are off in the clinic settings. The clinic admin sees the reason under **Messages** |
 | The medicine or disease is not in the list | Type it yourself; the list is a small starter list |

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { IDLE_NOTICE, idleTooLong } from '../lib/idle'
 import type { TokenResponse, UserInfo } from './types'
 
 /**
@@ -49,7 +50,7 @@ export function onSignOut(listener: () => void) {
 /** Signing out in one tab signs out all of them. */
 export function followOtherTabs() {
   window.addEventListener('storage', (e) => {
-    if (e.key === REFRESH_KEY && e.newValue === null && session.status === 'signedIn') signedOut()
+    if (e.key === REFRESH_KEY && e.newValue === null && session.status === 'signedIn') signedOut(idleTooLong() ? IDLE_NOTICE : undefined)
   })
 }
 

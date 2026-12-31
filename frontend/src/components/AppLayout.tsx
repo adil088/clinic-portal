@@ -5,6 +5,7 @@ import { followOtherTabs, getSession, useSession } from '../api/session'
 import type { Role } from '../api/types'
 import { PatientSearchPage } from '../pages/PatientSearchPage'
 import { Bell, Building, ChartBar, ChatText, Dashboard, Gear, People, Refresh, SignOut, Spinner, WifiSlash, type Icon } from './icons'
+import { IdleGuard } from './IdleGuard'
 import { Logo } from './Logo'
 import { Avatar, Tile } from './ui'
 
@@ -60,6 +61,7 @@ export function AppLayout() {
         </div>
       </header>
       <main id="main" tabIndex={-1}><Outlet /></main>
+      <IdleGuard />
       <ScrollRestoration />
     </div>
   )
