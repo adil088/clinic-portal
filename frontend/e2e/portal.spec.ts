@@ -783,6 +783,9 @@ test('a browser that was closed for 10 minutes asks for the password', async ({ 
   await context.clock.install({ time: Date.now() + 10 * 60_000 + 1000 })
   await page.goto('/')
   await expect(page.getByText('signed out after 10 minutes without activity')).toBeVisible()
+  await page.reload() // said once, not at every reload
+  await expect(page.getByLabel('Email')).toBeVisible()
+  await expect(page.getByText('signed out after 10 minutes without activity')).toHaveCount(0)
 })
 
 test('each role has its own sign-in, and the device remembers the last one', async ({ page, request }, info) => {

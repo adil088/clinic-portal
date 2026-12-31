@@ -76,16 +76,17 @@ const RENEW_AFTER_MS = 5 * 60_000
 
 function refresh(staleToken: string | null): Promise<void> {
   return exclusively(async () => {
-    // questions asked in the background must not keep the login of somebody who left alive
-    if (idleTooLong()) {
-      signOutIdle()
-      return
-    }
     const current = getSession()
     if (current.status === 'signedIn' && current.accessToken !== staleToken) return
     const refreshToken = storedRefreshToken()
     if (!refreshToken) {
       signedOut()
+      return
+    }
+    // Questions asked in the background must not keep the login of somebody who left alive. Only with a login:
+    // otherwise every reload of the sign-in page would say again that it was ended.
+    if (idleTooLong()) {
+      signOutIdle()
       return
     }
     try {
