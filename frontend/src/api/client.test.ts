@@ -90,7 +90,9 @@ test('opening the portal again soon goes on, later it asks for the password', as
   expect(idleFor()).toBeLessThan(1000)
   markActive(Date.now() - IDLE_LIMIT_MS)
   await restoreSession()
-  expect(getSession().status).toBe('signedOut')
+  expect(getSession()).toMatchObject({ status: 'signedOut', notice: expect.stringContaining('10 minutes') })
+  await restoreSession() // a reload of the sign-in page
+  expect(getSession()).toEqual({ status: 'signedOut', notice: undefined, userId: undefined })
 })
 
 test('renewing in the background is not activity', async () => {
