@@ -71,7 +71,7 @@ project. Gmail limits how many emails go out per day, so it is for trying out, n
 
 ## Step 1: Super admin signs in
 
-1. Open the portal. On your own computer the first login is:
+1. Open the portal and choose **Super admin**. On your own computer the first login is:
 
    | Email | Password |
    | --- | --- |
@@ -104,7 +104,7 @@ To try it yourself, click **Sign out** and continue as the clinic admin.
 
 ## Step 3: Clinic admin signs in
 
-Sign in with the email and password from step 2. Clinic admins also set up the authenticator app and save their own
+Click **Choose another sign-in**, then **Clinic admin**, and sign in with the email and password from step 2. Clinic admins also set up the authenticator app and save their own
 recovery codes, exactly as in step 1. If you test with one phone, the app simply shows two entries.
 
 The **Overview** page is empty until the first visits are recorded.
@@ -131,7 +131,8 @@ The **Overview** page is empty until the first visits are recorded.
 3. For a doctor, also enter the **Medical registration number** (required, printed on prescriptions), qualification,
    specialization and consultation fee.
 4. Click **Suggest a password**, write it down, and click **Add**.
-5. Give the person their email and password. Doctors and receptionists need no authenticator app.
+5. Give the person their email and password. They choose **Doctor** or **Receptionist** when they sign in, and need no
+   authenticator app.
 
 When someone leaves, click **Disable** next to their name. Their records stay.
 
@@ -224,6 +225,7 @@ cancelled.
 | What you see | What to do |
 | --- | --- |
 | "Email or password is wrong" | Check both. After 5 wrong tries, wait 15 minutes or use **Forgot password?** |
+| "This is not the sign-in for your account" | Click **Choose another sign-in** and pick the role that the message names |
 | "The code is wrong or was already used" | Wait for the next code. If it keeps failing, set the phone's time to automatic |
 | "You were signed out after 10 minutes without activity" | Sign in again; the same page opens. A warning comes one minute before. A visit that was not saved is lost |
 | "This account is disabled" | The clinic admin disabled the account, or the super admin suspended the clinic |

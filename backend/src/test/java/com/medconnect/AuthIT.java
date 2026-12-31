@@ -75,6 +75,36 @@ class AuthIT extends IntegrationTestBase {
     }
 
     @Test
+    void eachRoleHasItsOwnSignIn() {
+        TestClinic clinic = newClinic();
+        String reception = clinic.doctorEmail().replace("doctor-", "desk-");
+        var accounts = Map.of("super-admin", "root@test.local", "clinic-admin", clinic.adminEmail(),
+                "doctor", clinic.doctorEmail(), "receptionist", reception);
+        accounts.forEach((own, email) -> accounts.keySet().forEach(role -> {
+            Reply reply = loginAs(role, email, PASSWORD);
+            assertThat(reply.status()).as("%s at the sign-in for %s", email, role).isEqualTo(role.equals(own) ? 200 : 403);
+            if (!role.equals(own)) {
+                assertThat(reply.body().path("data").isNull()).as("no token and no challenge").isTrue();
+                assertThat(reply.body().path("error").path("message").asText()).endsWith(own.replace('-', ' '));
+            }
+        }));
+        Reply wrong = loginAs("receptionist", clinic.doctorEmail(), "wrong");
+        assertThat(wrong.status()).as("the role stays hidden without the password").isEqualTo(401);
+        assertThat(wrong.body().path("error")).isEqualTo(loginAs("doctor", "nobody@test.local", "wrong").body().path("error"));
+        assertThat(post("/api/v1/auth/login", null, Map.of("email", clinic.doctorEmail(), "password", PASSWORD)).status())
+                .as("the common sign-in is gone").isEqualTo(401);
+    }
+
+    @Test
+    void wrongPasswordsCountTogetherForAllSignIns() {
+        TestClinic clinic = newClinic();
+        for (String role : java.util.List.of("super-admin", "clinic-admin", "doctor", "receptionist", "doctor")) {
+            assertThat(loginAs(role, clinic.doctorEmail(), "wrong").status()).isEqualTo(401);
+        }
+        assertThat(loginAs("doctor", clinic.doctorEmail(), PASSWORD).errorCode()).isEqualTo("TOO_MANY_REQUESTS");
+    }
+
+    @Test
     void suspendedClinicsAndDisabledUsersCannotSignIn() {
         TestClinic clinic = newClinic();
         String session = login(clinic.doctorEmail(), PASSWORD).data().path("refreshToken").asText();

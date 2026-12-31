@@ -173,7 +173,12 @@ public abstract class IntegrationTestBase {
     }
 
     protected Reply login(String email, String password) {
-        return post("/api/v1/auth/login", null, Map.of("email", email, "password", password));
+        var role = jdbc.queryForList("SELECT role FROM app_user WHERE email = ?", String.class, email);
+        return loginAs(role.isEmpty() ? "doctor" : role.getFirst().toLowerCase().replace('_', '-'), email, password);
+    }
+
+    protected Reply loginAs(String role, String email, String password) {
+        return post("/api/v1/auth/login/" + role, null, Map.of("email", email, "password", password));
     }
 
     protected String tokenFor(String email) {

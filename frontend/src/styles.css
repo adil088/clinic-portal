@@ -148,6 +148,13 @@ button:disabled { opacity: .55; cursor: default; box-shadow: none; }
 .auth h1 { margin-bottom: .35rem; }
 .auth h1 + p { margin-bottom: 1.4rem; color: var(--muted); }
 .auth .card > button:not(.link) { width: 100%; }
+.auth .as { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.4rem; }
+.auth .as .tile { width: 3.2rem; height: 3.2rem; }
+.auth .as .tile .icon { width: 1.8rem; height: 1.8rem; }
+.auth .as h1 { font-size: 1.45rem; margin: 0; }
+.auth .as p { margin: 0; color: var(--muted); }
+.roles { box-shadow: none; }
+.roles .row { padding-inline: 1rem; }
 .auth .after { margin: 1rem 0 0; text-align: center; }
 @media (max-height: 44rem) { .trace { display: none; } }
 @media (max-width: 60rem) {

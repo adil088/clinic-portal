@@ -716,7 +716,9 @@ Base path `/api/v1`. JWT in `Authorization: Bearer`; `clinicId` comes from the t
 
 | Method | Endpoint | Role | Purpose |
 | --- | --- | --- | --- |
-| POST | `/auth/login` | Public | Email + password → access + refresh token |
+| POST | `/auth/login/doctor`, `/auth/login/receptionist` | Public | Email + password → access + refresh token; only for this role |
+| POST | `/auth/login/clinic-admin`, `/auth/login/super-admin` | Public | Email + password → challenge for the second step; only for this role |
+| POST | `/auth/login/verify` | Public | Challenge + code from the app → access + refresh token |
 | POST | `/auth/refresh` | Public | New access token |
 | POST | `/auth/forgot-password`, `/auth/reset-password` | Public | OTP / email reset |
 | POST | `/admin/clinics` | SUPER\_ADMIN | Onboard clinic + first clinic admin |

@@ -22,7 +22,10 @@ mvn spring-boot:run -Dspring-boot.run.profiles=dev
 The `dev` profile only logs WhatsApp and SMS messages. Postgres is on host port 5433 and Redis on 6380, to stay
 clear of other local installs.
 
-Admins sign in with a password and a code from an authenticator app; `POST /auth/login` answers their first sign-in with
+Each role has its own sign-in, which refuses the others: `POST /auth/login/super-admin`, `/auth/login/clinic-admin`,
+`/auth/login/doctor` and `/auth/login/receptionist`. Wrong passwords count together for all four.
+
+Admins sign in with a password and a code from an authenticator app; the answer to their first sign-in has
 a key to add to the app, and `POST /auth/login/verify` takes the code. Without an app, `oathtool --totp -b <key>` prints it.
 
 Typical first steps: log in as super admin, `POST /admin/clinics`, log in as the clinic admin, `POST /clinic/users`

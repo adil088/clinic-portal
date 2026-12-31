@@ -46,7 +46,7 @@ export function VisitFormView({ initial, submitLabel, onSave }: {
 
   const dirty = form !== initial || diagnosis.text !== ''
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-    dirty && !saved.current && currentLocation.pathname !== nextLocation.pathname && nextLocation.pathname !== '/login')
+    dirty && !saved.current && currentLocation.pathname !== nextLocation.pathname && !nextLocation.pathname.startsWith('/login'))
   useEffect(() => {
     if (!dirty) return
     const warn = (e: BeforeUnloadEvent) => {

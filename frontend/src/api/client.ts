@@ -1,6 +1,7 @@
 import { IDLE_NOTICE, idleTooLong, markActive } from '../lib/idle'
+import { rememberRole, rolePath } from '../lib/roles'
 import { getSession, setSession, signedIn, signedOut, storedRefreshToken } from './session'
-import type { TokenResponse, TwoStepChallenge, TwoStepResult } from './types'
+import type { Role, TokenResponse, TwoStepChallenge, TwoStepResult } from './types'
 
 export class ApiError extends Error {
   constructor(
@@ -134,13 +135,14 @@ export function keepFresh() {
 /** After the password, and for admins the code, were right. */
 export function startSession(tokens: TokenResponse) {
   markActive()
+  rememberRole(tokens.user.role)
   renewedAt = Date.now()
   signedIn(tokens)
 }
 
 /** Signs in, or answers the challenge that an admin has to pass first. */
-export async function login(email: string, password: string): Promise<TwoStepChallenge | null> {
-  const reply = await send<TokenResponse | TwoStepChallenge>('POST', '/auth/login', { email, password })
+export async function login(role: Role, email: string, password: string): Promise<TwoStepChallenge | null> {
+  const reply = await send<TokenResponse | TwoStepChallenge>('POST', `/auth/login/${rolePath[role]}`, { email, password })
   if ('challenge' in reply) return reply
   startSession(reply)
   return null

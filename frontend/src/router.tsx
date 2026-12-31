@@ -5,7 +5,7 @@ import { ClinicPage } from './pages/ClinicPage'
 import { ClinicsPage } from './pages/ClinicsPage'
 import { CorrectPatientPage } from './pages/CorrectPatientPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
-import { LoginPage } from './pages/LoginPage'
+import { ChooseLoginPage, LoginPage } from './pages/LoginPage'
 import { MessagesPage } from './pages/MessagesPage'
 import { NewPatientPage } from './pages/NewPatientPage'
 import { OverviewPage } from './pages/OverviewPage'
@@ -17,7 +17,8 @@ import { EditVisitPage, NewVisitPage } from './pages/VisitFormPage'
 import { VisitPage } from './pages/VisitPage'
 
 export const router = createBrowserRouter([
-  { path: '/login', element: <LoginPage /> },
+  { path: '/login', element: <ChooseLoginPage /> },
+  { path: '/login/:role', element: <LoginPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
   {
     element: <AppLayout />,

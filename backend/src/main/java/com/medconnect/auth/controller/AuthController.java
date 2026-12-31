@@ -11,6 +11,7 @@ import com.medconnect.auth.dto.AuthDtos.TwoStepCodeRequest;
 import com.medconnect.auth.dto.AuthDtos.TwoStepRequest;
 import com.medconnect.auth.dto.AuthDtos.TwoStepResponse;
 import com.medconnect.auth.dto.AuthDtos.TwoStepStatus;
+import com.medconnect.auth.entity.Role;
 import com.medconnect.auth.service.AuthService;
 import com.medconnect.auth.service.PasswordService;
 import com.medconnect.auth.service.TwoStepService;
@@ -35,11 +36,31 @@ public class AuthController {
     private final PasswordService passwordService;
     private final TwoStepService twoStepService;
 
-    @PostMapping("/login")
-    ApiResponse<LoginResponse> login(@Valid @RequestBody LoginRequest req, HttpServletRequest http) {
-        return ApiResponse.ok(authService.login(req.email(), req.password(), http.getRemoteAddr()));
+    @PostMapping("/login/super-admin")
+    ApiResponse<LoginResponse> loginSuperAdmin(@Valid @RequestBody LoginRequest req, HttpServletRequest http) {
+        return login(Role.SUPER_ADMIN, req, http);
     }
 
+    @PostMapping("/login/clinic-admin")
+    ApiResponse<LoginResponse> loginClinicAdmin(@Valid @RequestBody LoginRequest req, HttpServletRequest http) {
+        return login(Role.CLINIC_ADMIN, req, http);
+    }
+
+    @PostMapping("/login/doctor")
+    ApiResponse<LoginResponse> loginDoctor(@Valid @RequestBody LoginRequest req, HttpServletRequest http) {
+        return login(Role.DOCTOR, req, http);
+    }
+
+    @PostMapping("/login/receptionist")
+    ApiResponse<LoginResponse> loginReceptionist(@Valid @RequestBody LoginRequest req, HttpServletRequest http) {
+        return login(Role.RECEPTIONIST, req, http);
+    }
+
+    private ApiResponse<LoginResponse> login(Role role, LoginRequest req, HttpServletRequest http) {
+        return ApiResponse.ok(authService.login(role, req.email(), req.password(), http.getRemoteAddr()));
+    }
+
+    /** Second step of both admin sign-ins. */
     @PostMapping("/login/verify")
     ApiResponse<TwoStepResponse> verifyTwoStep(@Valid @RequestBody TwoStepRequest req, HttpServletRequest http) {
         return ApiResponse.ok(authService.verifyTwoStep(req.challenge(), req.code(), http.getRemoteAddr()));

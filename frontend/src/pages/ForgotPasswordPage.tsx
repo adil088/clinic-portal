@@ -3,17 +3,20 @@ import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { api, errorMessage } from '../api/client'
 import { signedOut, useSession } from '../api/session'
+import type { Role } from '../api/types'
 import { NewPasswordFields } from '../components/adminFields'
 import { AuthLayout } from '../components/AuthLayout'
 import { CheckedField } from '../components/CheckedField'
 import { ArrowLeft, Key, Mail } from '../components/icons'
 import { Alert } from '../components/ui'
+import { rolePath } from '../lib/roles'
 import { rules } from '../lib/rules'
 
 export function ForgotPasswordPage() {
   const session = useSession()
   const navigate = useNavigate()
-  const typed = (useLocation().state as { email?: string } | null)?.email ?? ''
+  const { email: typed = '', role } = (useLocation().state ?? {}) as { email?: string; role?: Role }
+  const signIn = role ? `/login/${rolePath[role]}` : '/login'
   const [email, setEmail] = useState(typed)
   const [sent, setSent] = useState(false)
   const send = useMutation({
@@ -24,7 +27,7 @@ export function ForgotPasswordPage() {
     mutationFn: (body: { otp: string; newPassword: string }) => api.post('/auth/reset-password', { email: email.trim(), ...body }),
     onSuccess: () => {
       signedOut('Password changed. Sign in with the new one.')
-      void navigate('/login', { replace: true })
+      void navigate(signIn, { replace: true })
     },
   })
   if (session.status === 'signedIn') return <Navigate to="/" replace />
@@ -38,7 +41,7 @@ export function ForgotPasswordPage() {
           <CheckedField label="Email" rule={rules.email} type="email" autoComplete="username" required autoFocus value={email} onChange={setEmail} />
           {send.error && <Alert>{errorMessage(send.error)}</Alert>}
           <button type="submit" disabled={send.isPending}><Mail />{send.isPending ? 'Sending…' : 'Email me a code'}</button>
-          <p className="after"><Link to="/login" className="action"><ArrowLeft />Back to sign in</Link></p>
+          <p className="after"><Link to={signIn} className="action"><ArrowLeft />Back to sign in</Link></p>
         </form>
       </AuthLayout>
     )
