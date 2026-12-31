@@ -7,6 +7,10 @@ import { defineConfig } from 'vitest/config'
 // The Host header must stay as it is, or the backend takes every call for a cross-origin one.
 const proxy = { '/api': { target: process.env.API_URL ?? 'http://localhost:8080', changeOrigin: false } }
 
+// Prescriptions and other files, for a phone on the same Wi-Fi: it can reach this server, but not the storage behind it.
+// The links are signed for the address in S3_PUBLIC_ENDPOINT, so the Host header must stay as it is here too.
+const files = { '/medconnect/': { target: 'http://localhost:9000', changeOrigin: false } }
+
 // Only the app's own scripts may run, and they may only talk to this origin: injected code could otherwise
 // steal the login. Not in development, where Vite itself injects inline scripts.
 const CSP = "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"
@@ -38,7 +42,7 @@ export default defineConfig({
       },
     }),
   ],
-  server: { port: 5173, strictPort: true, proxy },
+  server: { port: 5173, strictPort: true, proxy: { ...proxy, ...files } },
   preview: { proxy },
   test: { include: ['src/**/*.test.ts'] },
 })

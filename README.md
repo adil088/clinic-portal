@@ -53,6 +53,24 @@ On your own computer:
   [Really send emails](#really-send-emails) explains how to change that.
 - Use made-up patients only.
 
+### Open it on your phone
+
+The phone must be on the same Wi-Fi as the computer. Start both programs like this instead:
+
+```bash
+# terminal 1, in backend
+S3_PUBLIC_ENDPOINT=http://$(ipconfig getifaddr en0):5173 mvn spring-boot:run -Dspring-boot.run.profiles=dev
+
+# terminal 2, in frontend
+npm run dev:wifi
+```
+
+Terminal 2 shows the address for the phone after **Network**, for example `http://192.168.1.12:5173`. `ipconfig` is for a
+Mac; elsewhere, put in the computer's address yourself. If the address changes, start both again.
+
+Everybody on this Wi-Fi can then open the portal, and the connection is not encrypted. Do this only at home or in another
+network you trust, and only with made-up patients.
+
 ### Really send emails
 
 You need a mailbox that allows sending by SMTP. With Gmail, turn on 2-Step Verification for the Google account, create an
