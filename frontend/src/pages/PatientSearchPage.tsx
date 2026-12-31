@@ -4,8 +4,8 @@ import { Link, useLocation } from 'react-router'
 import { api } from '../api/client'
 import { useSession } from '../api/session'
 import type { Page, PatientSummary } from '../api/types'
-import { CaretRight, PersonAdd, PersonEdit, PersonSearch, Search } from '../components/icons'
-import { Alert, Avatar, Empty, Field, PageHead, Pager, QueryState } from '../components/ui'
+import { CaretRight, People, PersonAdd, PersonEdit, PersonSearch, Search } from '../components/icons'
+import { Alert, Avatar, Empty, Field, PageHead, Pager, QueryState, Tag } from '../components/ui'
 import { formatDate, indianMobile, personLine } from '../lib/format'
 
 export function PatientSearchPage() {
@@ -26,10 +26,10 @@ export function PatientSearchPage() {
 
   const numeric = /^[+\d\s()-]+$/.test(term)
   const phone = numeric ? indianMobile(term) : null
-  const enabled = numeric ? phone !== null : term.length >= 2
+  const enabled = !numeric || phone !== null // without a term: all patients
   const query = useQuery({
     queryKey: ['patients', term, page],
-    queryFn: () => api.get<Page<PatientSummary>>(`/patients/search?${phone ? `phone=${phone}` : `name=${encodeURIComponent(term)}`}&page=${page}`),
+    queryFn: () => api.get<Page<PatientSummary>>(`/patients/search?page=${page}${phone ? `&phone=${phone}` : term && `&name=${encodeURIComponent(term)}`}`),
     enabled,
     // keeps the list while turning pages, but never shows the previous search's patients
     placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === term ? keepPreviousData(previous) : undefined),
@@ -46,31 +46,35 @@ export function PatientSearchPage() {
       </Field>
       {enabled && <QueryState query={query} />}
       {enabled && query.data && (query.data.items.length === 0
-        ? <Empty icon={PersonSearch}>No patient of this clinic matches “{term}”.</Empty>
+        ? term
+          ? <Empty icon={PersonSearch}>No patient of this clinic matches “{term}”.</Empty>
+          : <Empty icon={People}>No patients yet. Register the first one.</Empty>
         : (
-          <ul className="list">
-            {query.data.items.map((patient) => {
-              const content = (
-                <>
-                  <Avatar name={patient.fullName} />
-                  <span className="main">
-                    <span><strong>{patient.fullName}</strong> <span className="muted">{personLine(patient)}</span></span>
-                    <span className="muted">{patient.phone} · {patient.mrn}{patient.lastVisitAt && ` · Last visit ${formatDate(patient.lastVisitAt)}`}</span>
-                  </span>
-                </>
-              )
-              return isDoctor
-                ? <li key={patient.id}><Link className="row" to={`/patients/${patient.id}`}>{content}<CaretRight /></Link></li>
-                : (
-                  <li key={patient.id} className="entry">
-                    {content}
-                    <Link to={`/patients/${patient.id}/correct`} className="action" aria-label={`Correct details of ${patient.fullName}`}><PersonEdit />Correct details</Link>
-                  </li>
+          <>
+            <h2 className="count">{term ? 'Found' : 'All patients'} <Tag tone="quiet">{query.data.totalElements}</Tag></h2>
+            <ul className="list">
+              {query.data.items.map((patient) => {
+                const content = (
+                  <>
+                    <Avatar name={patient.fullName} />
+                    <span className="main">
+                      <span><strong>{patient.fullName}</strong> <span className="muted">{personLine(patient)}</span></span>
+                      <span className="muted">{patient.phone} · {patient.mrn}{patient.lastVisitAt && ` · Last visit ${formatDate(patient.lastVisitAt)}`}</span>
+                    </span>
+                  </>
                 )
-            })}
-          </ul>
+                return isDoctor
+                  ? <li key={patient.id}><Link className="row" to={`/patients/${patient.id}`}>{content}<CaretRight /></Link></li>
+                  : (
+                    <li key={patient.id} className="entry">
+                      {content}
+                      <Link to={`/patients/${patient.id}/correct`} className="action" aria-label={`Correct details of ${patient.fullName}`}><PersonEdit />Correct details</Link>
+                    </li>
+                  )
+              })}
+            </ul>
+          </>
         ))}
-      {!text.trim() && <Empty icon={Search}>Type a name, or a full 10-digit mobile number.</Empty>}
       {enabled && query.data && <Pager page={page} totalPages={query.data.totalPages} onChange={setPage} />}
     </>
   )
