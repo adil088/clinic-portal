@@ -1,14 +1,14 @@
-import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Tile } from './ui'
+import type { Icon } from './icons'
+import { Tile, type Tone } from './ui'
 
-export function Stat({ icon, label, value, note }: { icon: LucideIcon; label: string; value: ReactNode; note?: string }) {
-  return <div className="card"><dt><Tile icon={icon} />{label}</dt><dd>{value}</dd>{note && <dd className="hint">{note}</dd>}</div>
+export function Stat({ icon, tone, label, value, note }: { icon: Icon; tone?: Tone; label: string; value: ReactNode; note?: string }) {
+  return <div className="card"><dt><Tile icon={icon} tone={tone} />{label}</dt><dd>{value}</dd>{note && <dd className="hint">{note}</dd>}</div>
 }
 
 /** A table whose bars start at zero and share one scale; every value is also written out. */
 export function Bars({ icon: Icon, title, unit, rows, extra = [] }: {
-  icon: LucideIcon
+  icon: Icon
   title: string
   unit: string
   rows: { key?: string; name: string; count: number; extra?: (string | number)[] }[]

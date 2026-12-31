@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2, CircleCheck, CirclePause, CirclePlay, Hospital, Plus, ShieldCheck, Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import { api, errorMessage } from '../api/client'
 import type { Clinic, Page, Plan } from '../api/types'
 import { ClinicFields, FirstPassword, readClinic } from '../components/adminFields'
 import { CheckedField } from '../components/CheckedField'
+import { Building, CheckCircle, Hospital, PauseCircle, PlayCircle, Plus, ShieldCheck, Smartphone } from '../components/icons'
 import { Alert, ConfirmAction, Empty, Field, PageHead, Pager, QueryState, Tag, Tile } from '../components/ui'
 import { formatDate } from '../lib/format'
 import { texts } from '../lib/forms'
@@ -32,7 +32,7 @@ export function ClinicsPage() {
       }} /> : (
         <>
           <QueryState query={query} />
-          {query.data?.items.length === 0 && <Empty icon={Building2}>No clinics yet.</Empty>}
+          {query.data?.items.length === 0 && <Empty icon={Building}>No clinics yet.</Empty>}
           {!!query.data?.items.length && <ul className="list">{query.data.items.map((c) => <ClinicRow key={c.id} clinic={c} onChanged={() => setAdded(null)} />)}</ul>}
           {query.data && <Pager page={page} totalPages={query.data.totalPages} onChange={setPage} />}
         </>
@@ -53,13 +53,14 @@ function ClinicRow({ clinic, onChanged }: { clinic: Clinic; onChanged: () => voi
   })
   return (
     <li className="entry">
-      <Tile icon={clinic.type === 'HOSPITAL' ? Hospital : Building2} />
+      <Tile icon={clinic.type === 'HOSPITAL' ? Hospital : Building} tone={clinic.type === 'HOSPITAL' ? 'blue' : 'teal'} />
       <div className="main">
-        <span><strong>{clinic.name}</strong> {active ? <Tag tone="good" icon={CircleCheck}>Active</Tag> : <Tag tone="bad" icon={CirclePause}>Suspended</Tag>}</span>
+        <span><strong>{clinic.name}</strong> {active ? <Tag tone="good" icon={CheckCircle}>Active</Tag> : <Tag tone="bad" icon={PauseCircle}>Suspended</Tag>}</span>
         <span className="muted">{[clinic.city, clinic.phone, `Added ${formatDate(clinic.createdAt)}`].filter(Boolean).join(' · ')}</span>
       </div>
       <ConfirmAction key={clinic.status} pending={change.isPending} onConfirm={() => change.mutate()}
-        icon={active ? CirclePause : CirclePlay}
+        icon={active ? PauseCircle : PlayCircle}
+        danger={active}
         label={active ? 'Suspend' : 'Activate'}
         confirm={active ? 'Yes, suspend' : 'Yes, activate'}
         question={active
@@ -118,7 +119,7 @@ function AddClinic({ onClose }: { onClose: (added: { clinic: string; email: stri
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (!add.isPending) add.mutate(new FormData(e.currentTarget)) }}>
       <section className="card">
-        <h2><Building2 />Clinic</h2>
+        <h2><Building />Clinic</h2>
         <ClinicFields />
         <Field label="Plan" hint="Only recorded for now; nothing is blocked when a trial ends">
           {(p) => (

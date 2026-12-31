@@ -1,5 +1,4 @@
 import { useMutation } from '@tanstack/react-query'
-import { ArrowLeft, KeyRound, Mail } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { api, errorMessage } from '../api/client'
@@ -7,6 +6,7 @@ import { signedOut, useSession } from '../api/session'
 import { NewPasswordFields } from '../components/adminFields'
 import { AuthLayout } from '../components/AuthLayout'
 import { CheckedField } from '../components/CheckedField'
+import { ArrowLeft, Key, Mail } from '../components/icons'
 import { Alert } from '../components/ui'
 import { rules } from '../lib/rules'
 
@@ -57,7 +57,7 @@ export function ForgotPasswordPage() {
         <CheckedField label="Code from the email" rule={rules.digits(8)} name="code" autoComplete="one-time-code" required autoFocus />
         <NewPasswordFields />
         {reset.error && <Alert>{errorMessage(reset.error)}</Alert>}
-        <button type="submit" disabled={reset.isPending}><KeyRound />{reset.isPending ? 'Saving…' : 'Save new password'}</button>
+        <button type="submit" disabled={reset.isPending}><Key />{reset.isPending ? 'Saving…' : 'Save new password'}</button>
         <p className="after"><button type="button" className="link" onClick={() => { reset.reset(); setSent(false) }}>No email? Try again</button></p>
       </form>
     </AuthLayout>

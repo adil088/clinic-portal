@@ -1,11 +1,11 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ClipboardList, FileText, Pencil, Pill, Send, UserRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client'
 import { useSession } from '../api/session'
 import type { NotificationResult, Visit, VisitSaved } from '../api/types'
-import { Alert, PageHead, QueryState } from '../components/ui'
+import { BloodPressure, Breath, Clipboard, FilePdf, Pencil, Person, Pill, Prescription, Pulse, Send, Thermometer, Weight, type Icon } from '../components/icons'
+import { Alert, PageHead, QueryState, Tile } from '../components/ui'
 import { usePatientChannel } from '../lib/channel'
 import { formatDateTime, formatDay, timingLabel, visitTypeLabel } from '../lib/format'
 
@@ -21,17 +21,15 @@ export function VisitPage() {
   const visit = query.data
   const mine = session.status === 'signedIn' && session.user.doctorId === visit.doctorId
   const editable = mine && Date.now() - new Date(visit.visitDate).getTime() < EDIT_WINDOW_MS
-  const vitals = visit.vitals && [
-    visit.vitals.bp && `BP ${visit.vitals.bp}`,
-    visit.vitals.pulse != null && `Pulse ${visit.vitals.pulse}/min`,
-    visit.vitals.tempF != null && `Temp ${visit.vitals.tempF} °F`,
-    visit.vitals.weightKg != null && `Weight ${visit.vitals.weightKg} kg`,
-    visit.vitals.spo2 != null && `SpO₂ ${visit.vitals.spo2}%`,
-  ].filter(Boolean)
+  const v = visit.vitals
+  const vitals = ([
+    [BloodPressure, 'BP', v?.bp, ' mmHg'], [Pulse, 'Pulse', v?.pulse, '/min'], [Thermometer, 'Temp', v?.tempF, ' °F'],
+    [Weight, 'Weight', v?.weightKg, ' kg'], [Breath, 'SpO₂', v?.spo2, '%'],
+  ] satisfies [Icon, string, string | number | null | undefined, string][]).filter(([, , value]) => value != null && value !== '')
   const facts: [string, ReactNode][] = [
     ['Complaint', visit.chiefComplaint],
     ['Symptoms and findings', visit.symptoms],
-    ['Vitals', !!vitals?.length && <div className="measures">{vitals.map((v) => <span key={v as string}>{v}</span>)}</div>],
+    ['Vitals', vitals.length > 0 && <div className="measures">{vitals.map(([Icon, label, value, unit]) => <span key={label}><Icon /><small>{label}</small> {value}{unit}</span>)}</div>],
     ['Diagnosis', visit.diagnoses.map((d) => d.name).join(', ')],
     ['Advice', visit.advice],
     ['Private notes', visit.clinicalNotes],
@@ -42,14 +40,14 @@ export function VisitPage() {
       {saved?.visitId === visit.id && <SavedBanner saved={saved} />}
       <PageHead title={`Visit of ${visit.patientName}`} tab="Visit" actions={
         <>
-          <Link className="button secondary" to={`/patients/${visit.patientId}`}><UserRound />Patient</Link>
+          <Link className="button secondary" to={`/patients/${visit.patientId}`}><Person />Patient</Link>
           {editable && <Link className="button secondary" to={`/visits/${visit.id}/edit`}><Pencil />Edit visit</Link>}
         </>
       }>
         <p className="muted">{formatDateTime(visit.visitDate)} · {visitTypeLabel[visit.visitType]} · {visit.doctorName}</p>
       </PageHead>
       <section className="card">
-        <h2><ClipboardList />Findings</h2>
+        <h2><Clipboard />Findings</h2>
         <dl className="facts">
           {facts.filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
         </dl>
@@ -96,14 +94,17 @@ function PrescriptionCard({ prescription }: { prescription: NonNullable<Visit['p
   const resend = useMutation({ mutationFn: () => api.post<NotificationResult>(`/prescriptions/${prescription.id}/resend`) })
   return (
     <section className="card">
-      <h2><Pill />Prescription{prescription.revised && ' (revised)'}</h2>
+      <h2><Prescription />Prescription{prescription.revised && ' (revised)'}</h2>
       <p className="muted">{formatDay(prescription.startDate)} to {formatDay(prescription.endDate)}</p>
       <ul className="rx">
         {prescription.items.map((i, index) => (
           <li key={index}>
-            <strong>{i.medicineName}</strong>
-            <span>{[i.dosage, i.frequency, i.timing && timingLabel[i.timing], `${i.durationDays} day${i.durationDays === 1 ? '' : 's'}`, i.quantity && `Qty ${i.quantity}`].filter(Boolean).join(' · ')}</span>
+            <Tile icon={Pill} tone="violet" />
+            <div className="main">
+              <strong>{i.medicineName}</strong>
+              <span>{[i.dosage, i.frequency, i.timing && timingLabel[i.timing], `${i.durationDays} day${i.durationDays === 1 ? '' : 's'}`, i.quantity && `Qty ${i.quantity}`].filter(Boolean).join(' · ')}</span>
             {i.instructions && <span className="muted">{i.instructions}</span>}
+            </div>
           </li>
         ))}
       </ul>
@@ -112,7 +113,7 @@ function PrescriptionCard({ prescription }: { prescription: NonNullable<Visit['p
         ? <Alert kind="warning">Not sent: the patient has not agreed to {messages}{isEmail && ', has no email address'}, or the clinic has turned them off.</Alert>
         : <Alert kind="success">The prescription is being sent again.</Alert>)}
       <div className="actions">
-        <button type="button" disabled={pdf.isPending} onClick={() => pdf.mutate()}><FileText />{pdf.isPending ? 'Opening…' : 'Open PDF'}</button>
+        <button type="button" disabled={pdf.isPending} onClick={() => pdf.mutate()}><FilePdf />{pdf.isPending ? 'Opening…' : 'Open PDF'}</button>
         <button type="button" className="secondary" disabled={resend.isPending} onClick={() => resend.mutate()}><Send />Send again {by}</button>
       </div>
     </section>

@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { TriangleAlert } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
 import type { CreateVisit, PatientProfile, Visit, VisitDetails, VisitSaved } from '../api/types'
+import { Warning } from '../components/icons'
 import { PageHead, QueryState } from '../components/ui'
 import { VisitFormView } from '../components/VisitFormView'
 import { personLine } from '../lib/format'
@@ -60,7 +60,7 @@ function VisitEditor({ title, patient, submitLabel, initial, save }: {
     <>
       <PageHead title={title}><p className="muted">{[patient.fullName, personLine(patient), patient.mrn].filter(Boolean).join(' · ')}</p></PageHead>
       <div className={`allergy ${patient.allergies ? 'danger' : 'muted'}`}>
-        <TriangleAlert />
+        <Warning />
         <div>
           <strong>Allergies:</strong> {patient.allergies ?? 'none recorded'}
           {patient.chronicNotes && <div><strong>Long-term conditions:</strong> {patient.chronicNotes}</div>}

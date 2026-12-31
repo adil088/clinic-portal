@@ -307,7 +307,7 @@ test('emails need an address and the consent of the patient', async ({ page, req
   await page.getByRole('link', { name: 'Add it' }).click()
   await page.getByLabel('Email').fill('sita@test.local')
   await page.getByRole('button', { name: 'Save details' }).click()
-  await expect(page.getByText('· sita@test.local ·')).toBeVisible()
+  await expect(page.getByText('sita@test.local', { exact: true })).toBeVisible()
   await expect(page.getByText('No email address is recorded')).toHaveCount(0)
   await noSideScroll(page)
 })
@@ -364,12 +364,12 @@ test('reception and doctor correct the details of a patient', async ({ page, req
   await page.getByRole('button', { name: 'Edit allergies and conditions' }).click()
   await page.getByLabel('Blood group').selectOption('O+')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('· O+ ·')).toBeVisible()
+  await expect(page.getByText('O+', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Correct details' }).click()
   await page.getByLabel('Full name').fill('Ravi K Kumar')
   await page.getByRole('button', { name: 'Save details' }).click()
   await expect(page.getByRole('heading', { name: 'Ravi K Kumar' })).toBeVisible()
-  await expect(page.getByText('· O+ ·')).toBeVisible() // a correction leaves it alone
+  await expect(page.getByText('O+', { exact: true })).toBeVisible() // a correction leaves it alone
   await shot('patient-corrected')
 })
 
@@ -589,6 +589,9 @@ test('clinic admin changes settings and follows up messages; doctor sets signatu
   await expect(page.getByRole('row', { name: /Asha Mehta/ })).toContainText('1')
   await noSideScroll(page)
   await shot('overview')
+  await page.getByRole('button', { name: 'Last 7 days' }).click()
+  await expect(page.getByRole('button', { name: 'Last 7 days' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.stats div', { hasText: 'Visits' }).first()).toContainText('1')
 
   await page.getByRole('link', { name: 'Clinic', exact: true }).click()
   await page.getByLabel('Clinic name').fill('सिटी क्लिनिक')
@@ -716,4 +719,16 @@ test('injected scripts cannot run or send data away', async ({ page }) => {
     return { ran: 'injected' in window, sent }
   })
   expect(result).toEqual({ ran: false, sent: false })
+})
+
+test('a password can be shown while typing, and is hidden again', async ({ page }) => {
+  await page.goto('/login')
+  const password = page.getByLabel('Password')
+  await password.fill('secret words')
+  await expect(password).toHaveAttribute('type', 'password')
+  await page.getByRole('button', { name: 'Show password' }).click()
+  await expect(password).toHaveAttribute('type', 'text')
+  await expect(password).toHaveValue('secret words')
+  await page.getByRole('button', { name: 'Hide password' }).click()
+  await expect(password).toHaveAttribute('type', 'password')
 })

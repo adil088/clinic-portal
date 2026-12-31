@@ -1,11 +1,11 @@
 import { useMutation } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Check, Copy, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError, errorMessage, verifyTwoStep } from '../api/client'
 import { signedIn } from '../api/session'
 import type { TwoStepChallenge, TwoStepResult } from '../api/types'
 import { QrCode } from '../components/QrCode'
 import { CheckedField } from '../components/CheckedField'
+import { ArrowLeft, ArrowRight, Check, Copy, ShieldCheck } from '../components/icons'
 import { Alert } from '../components/ui'
 import { rules } from '../lib/rules'
 
