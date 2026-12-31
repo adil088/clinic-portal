@@ -143,7 +143,8 @@ initials at the top), and under **Signature** upload a photo of your signature o
 
 *Receptionist or doctor, page **Patients***
 
-1. **Search first**, by name or full 10-digit mobile number, so that nobody is registered twice.
+1. The page lists all patients of the clinic. **Search first**, by name or full 10-digit mobile number, so that nobody
+   is registered twice.
 2. If the patient is not found, click **Register patient**.
 3. Enter the mobile number and full name. Date of birth, sex and blood group are optional but useful in reports.
    Family members can share one number.
@@ -161,7 +162,7 @@ corrected email address. Messages that were already sent are not repeated.
 
 *Doctor, page **Patients***
 
-1. Search for the patient and click the name.
+1. Find the patient in the list or with the search, and click the name.
 2. If needed, click **Edit allergies and conditions** (also for the blood group). Allergies are shown in red.
 3. Click **New visit** and fill in what you need:
 

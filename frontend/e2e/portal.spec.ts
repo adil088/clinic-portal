@@ -42,7 +42,7 @@ async function signIn(page: Page, email: string, home = 'Patients', code?: strin
     await page.getByLabel('Code', { exact: true }).fill(code)
     await page.getByRole('button', { name: 'Continue' }).click()
   }
-  await expect(page.getByRole('heading', { name: home })).toBeVisible()
+  await expect(page.getByRole('heading', { name: home, exact: true })).toBeVisible()
 }
 
 async function register(page: Page, phone: string, name: string, consent = true) {
@@ -152,12 +152,12 @@ test('stays signed in after a reload and in a second tab, and signs out everywhe
   await expect(page.getByRole('alert')).toContainText('Email or password is wrong')
   await signIn(page, doctor)
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Patients' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Patients', exact: true })).toBeVisible()
   const second = await context.newPage()
   // both tabs refresh at once: each refresh token works only once, so they have to take turns
   await Promise.all([second.goto('/'), page.reload()])
-  await expect(second.getByRole('heading', { name: 'Patients' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Patients' })).toBeVisible()
+  await expect(second.getByRole('heading', { name: 'Patients', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Patients', exact: true })).toBeVisible()
   await second.getByRole('button', { name: 'Sign out' }).click()
   await expect(page.getByLabel('Email')).toBeVisible()
   await page.reload()
@@ -174,7 +174,7 @@ test('a lost answer while renewing the session does not sign out', async ({ page
   await page.reload()
   await expect(page.getByText('Cannot reach the server')).toBeVisible()
   await page.getByRole('button', { name: 'Try again' }).click()
-  await expect(page.getByRole('heading', { name: 'Patients' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Patients', exact: true })).toBeVisible()
 })
 
 test('only the same person comes back to the page that was open', async ({ page, request }) => {
@@ -194,7 +194,7 @@ test('only the same person comes back to the page that was open', async ({ page,
   await page.getByRole('link', { name: 'Choose another sign-in' }).click()
   await page.getByRole('link', { name: /^Receptionist/ }).click()
   await enter(desk)
-  await expect(page.getByRole('heading', { name: 'Patients' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Patients', exact: true })).toBeVisible()
 })
 
 test('an unsaved visit is protected, and failures keep the text', async ({ page, request }) => {
@@ -710,7 +710,7 @@ test('a forgotten password is replaced with an emailed code, even after too many
   await page.getByLabel('Email').fill(doctor)
   await page.getByLabel('Password').fill('Another#54321')
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { name: 'Patients' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Patients', exact: true })).toBeVisible()
 })
 
 test('injected scripts cannot run or send data away', async ({ page }) => {
@@ -760,7 +760,7 @@ test('10 minutes without activity end the login in all tabs, after a warning', a
 
   const second = await context.newPage()
   await second.goto('/')
-  await expect(second.getByRole('heading', { name: 'Patients' })).toBeVisible()
+  await expect(second.getByRole('heading', { name: 'Patients', exact: true })).toBeVisible()
   const old = await page.evaluate(() => localStorage.getItem('clinic-portal.refresh'))
   const cancelled = page.waitForResponse('**/auth/logout')
   await page.clock.fastForward('10:01')
@@ -808,7 +808,7 @@ test('each role has its own sign-in, and the device remembers the last one', asy
   await page.screenshot({ path: `test-results/shots/${info.project.name}-wrong-role.png`, fullPage: true })
   await page.getByLabel('Email').fill(desk)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { name: 'Patients' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Patients', exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page.getByRole('heading', { name: 'Receptionist sign-in' })).toBeVisible()
@@ -818,4 +818,35 @@ test('each role has its own sign-in, and the device remembers the last one', asy
   await expect(page.getByText('Who is signing in?')).toBeVisible()
   await page.goto('/login/nurse') // no such role
   await expect(page.getByRole('heading', { name: 'Receptionist sign-in' })).toBeVisible()
+})
+
+test('all patients of the clinic are listed, 20 on a page, without those of others', async ({ page, request }, info) => {
+  const { doctor, desk } = await newClinic(request)
+  const other = await newClinic(request)
+  const tokenOf = async (email: string) => (await call(request, 'POST', `/auth/login/${roleOf(email)}`, { email, password: PASSWORD })).accessToken
+  await signIn(page, doctor)
+  await expect(page.getByText('No patients yet')).toBeVisible()
+
+  const token = await tokenOf(desk)
+  await call(request, 'POST', '/patients', { phone: newPhone(), fullName: 'Aaa Stranger', messageConsent: false }, await tokenOf(other.desk))
+  for (let i = 1; i <= 21; i++) {
+    await call(request, 'POST', '/patients', { phone: newPhone(), fullName: `Patient ${String.fromCharCode(64 + i)}`, messageConsent: false }, token)
+  }
+  await page.reload()
+  const list = page.getByRole('main').getByRole('listitem')
+  await expect(page.getByRole('heading', { name: 'All patients 21' })).toBeVisible()
+  await expect(list).toHaveCount(20)
+  await expect(list.first()).toContainText('Patient A')
+  await expect(page.getByText('Aaa Stranger')).toHaveCount(0)
+  await noSideScroll(page)
+  await page.screenshot({ path: `test-results/shots/${info.project.name}-all-patients.png` })
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(list).toHaveCount(1)
+  await expect(list).toContainText('Patient U')
+
+  await page.getByLabel('Search by name or phone').fill('patient c') // from the second page, too
+  await expect(page.getByRole('heading', { name: 'Found 1' })).toBeVisible()
+  await expect(list).toContainText('Patient C')
+  await page.getByLabel('Search by name or phone').fill('')
+  await expect(page.getByRole('heading', { name: 'All patients 21' })).toBeVisible()
 })

@@ -208,6 +208,7 @@ A new clinic starts with these settings: emails on, diagnosis not printed, remin
 | PAT-14 | P3 | Very long name | Enter a name of 70 characters | Fits in the list, on the visit page and in the PDF | Pass |
 | PAT-15 | P3 | Name with signs | Enter `Arjun O'Brien-D'Souza` | Accepted and shown the same everywhere | Pass |
 | PAT-16 | P2 | A doctor registers | As Doctor A1 register a patient | The patient's page opens directly | Pass |
+| PAT-17 | P1 | All patients | Open **Patients** without typing anything | All patients of the clinic by name, 20 on a page, with their number. No patient of another clinic | Pass (automated) |
 
 ## 10. Patients: corrections, medical details, consent (PMD)
 

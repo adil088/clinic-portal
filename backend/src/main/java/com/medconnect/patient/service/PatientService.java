@@ -98,12 +98,12 @@ public class PatientService {
         return name.trim().replaceAll("\\s+", " ");
     }
 
+    /** All patients of the clinic when neither is given. */
     @Transactional(readOnly = true)
     @Audited(action = AuditAction.VIEW, entity = "PATIENT_SEARCH")
     public Page<PatientSummary> search(String phone, String name, Pageable pageable) {
         boolean hasPhone = StringUtils.hasText(phone);
         boolean hasName = StringUtils.hasText(name);
-        if (!hasPhone && !hasName) throw BusinessException.badRequest("Give a phone number or a name to search");
         return clinicPatients.search(TenantContext.requireClinicId(), hasPhone ? PhoneUtil.normalize(phone) : "",
                 hasName ? SearchUtil.likeContains(name) : "%", pageable).map(PatientSummary::of);
     }

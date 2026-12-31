@@ -92,6 +92,22 @@ class SecurityIT extends IntegrationTestBase {
     }
 
     @Test
+    void theListOfAllPatientsStaysInsideTheClinic() {
+        TestClinic clinic = newClinic();
+        TestClinic other = newClinic();
+        for (String name : List.of("Zoya", "Anil")) post("/api/v1/patients", clinic.reception(), patient(newPhone(), name, false)).data();
+        post("/api/v1/patients", other.reception(), patient(newPhone(), "Stranger", false)).data();
+        for (String token : List.of(clinic.doctor(), clinic.reception())) {
+            var page = get("/api/v1/patients/search", token).data();
+            assertThat(page.path("totalElements").asInt()).isEqualTo(2);
+            assertThat(page.path("items").findValuesAsText("fullName")).containsExactly("Anil", "Zoya");
+        }
+        assertThat(get("/api/v1/patients/search", clinic.admin()).status()).isEqualTo(403);
+        assertThat(get("/api/v1/patients/search", superAdmin()).status()).isEqualTo(403);
+        assertThat(get("/api/v1/patients/search", null).status()).isEqualTo(401);
+    }
+
+    @Test
     void signaturesMustBeSmallRealImages() throws Exception {
         TestClinic clinic = newClinic();
         assertThat(upload(clinic, png(400, 150))).isEqualTo(200);

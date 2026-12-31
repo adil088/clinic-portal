@@ -724,7 +724,7 @@ Base path `/api/v1`. JWT in `Authorization: Bearer`; `clinicId` comes from the t
 | POST | `/admin/clinics` | SUPER\_ADMIN | Onboard clinic + first clinic admin |
 | GET / PUT | `/clinic/settings` | CLINIC\_ADMIN | Reminder days, send hour, language, WhatsApp on/off |
 | POST / GET | `/clinic/users` | CLINIC\_ADMIN | Add doctors and receptionists |
-| GET | `/patients/search?phone=&name=` | DOCTOR, RECEPTIONIST | Find patient (shows family members on same phone) |
+| GET | `/patients/search?phone=&name=` | DOCTOR, RECEPTIONIST | Find patient (shows family members on same phone); all patients of the clinic without parameters |
 | POST | `/patients` | DOCTOR, RECEPTIONIST | Register patient + consent flag |
 | GET | `/patients/{id}` | DOCTOR | Profile, allergies, chronic notes |
 | GET | `/patients/{id}/visits` | DOCTOR | Visit history in this clinic |
