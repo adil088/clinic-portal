@@ -76,7 +76,9 @@ app:
     jwt-secret: ${JWT_SECRET}                      # base64, at least 32 bytes
     encryption-key: ${FIELD_ENCRYPTION_KEY}        # base64, exactly 32 bytes
     access-token-ttl: 15m
-    refresh-token-ttl: 7d
+    # The browser signs out after 10 minutes without activity and renews the token while someone is active.
+    # This ends a login that the browser could not end, with some room for a bad connection.
+    refresh-token-ttl: 30m
     max-login-failures: 5
     login-failure-window: 15m
   bootstrap-admin:

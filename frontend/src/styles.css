@@ -282,6 +282,10 @@ input::file-selector-button { font: inherit; font-size: .9rem; font-weight: 600;
 .combobox li { padding: .6rem .75rem; border-radius: 8px; cursor: pointer; }
 .combobox li:hover, .combobox li[aria-selected='true'] { background: var(--tint); }
 .overlay { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 1rem; background: #0c2a4899; }
+.idle { position: fixed; z-index: 35; top: 1rem; left: 50%; translate: -50% 0; width: min(36rem, calc(100% - 2rem)); display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; padding: 1rem 1.25rem;
+  background: #fff; border: 1px solid var(--warn-line); border-radius: var(--radius); box-shadow: 0 12px 40px #0c2a4859; }
+.idle > .icon { width: 1.9rem; height: 1.9rem; color: var(--warn); }
+.idle > div { flex: 1 1 14rem; display: grid; font-variant-numeric: tabular-nums; }
 .dialog { max-width: 27rem; margin: 0; padding: 1.75rem; }
 
 /* ---- figures ---- */

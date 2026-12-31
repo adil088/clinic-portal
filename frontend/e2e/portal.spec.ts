@@ -732,3 +732,51 @@ test('a password can be shown while typing, and is hidden again', async ({ page 
   await page.getByRole('button', { name: 'Hide password' }).click()
   await expect(password).toHaveAttribute('type', 'password')
 })
+
+test('10 minutes without activity end the login in all tabs, after a warning', async ({ page, context, request }, info) => {
+  const { doctor } = await newClinic(request)
+  await context.clock.install()
+  await signIn(page, doctor)
+  await page.getByRole('link', { name: 'Reminders' }).click()
+  await expect(page.getByRole('heading', { name: 'Reminders' })).toBeVisible()
+  const warning = page.getByText('Are you still there?')
+
+  await page.clock.fastForward('09:20')
+  await expect(warning).toBeVisible()
+  await noSideScroll(page)
+  await page.screenshot({ path: `test-results/shots/${info.project.name}-idle.png` })
+  await page.getByRole('button', { name: 'Stay signed in' }).click()
+  await expect(warning).toBeHidden()
+
+  // a key counts too, and the first 10 minutes no longer do
+  await page.clock.fastForward('09:20')
+  await expect(warning).toBeVisible()
+  await page.keyboard.press('Shift')
+  await expect(warning).toBeHidden()
+
+  const second = await context.newPage()
+  await second.goto('/')
+  await expect(second.getByRole('heading', { name: 'Patients' })).toBeVisible()
+  const old = await page.evaluate(() => localStorage.getItem('clinic-portal.refresh'))
+  const cancelled = page.waitForResponse('**/auth/logout')
+  await page.clock.fastForward('10:01')
+  await expect(page.getByText('signed out after 10 minutes without activity')).toBeVisible()
+  await expect(second.getByLabel('Email')).toBeVisible()
+  await cancelled
+  expect((await request.post(`${API}/auth/refresh`, { data: { refreshToken: old } })).status()).toBe(401)
+
+  await page.getByLabel('Email').fill(doctor)
+  await page.getByLabel('Password').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('heading', { name: 'Reminders' })).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('clinic-portal.refresh'))).not.toBe(old)
+})
+
+test('a browser that was closed for 10 minutes asks for the password', async ({ page, context, request }) => {
+  const { doctor } = await newClinic(request)
+  await signIn(page, doctor)
+  await page.goto('about:blank')
+  await context.clock.install({ time: Date.now() + 10 * 60_000 + 1000 })
+  await page.goto('/')
+  await expect(page.getByText('signed out after 10 minutes without activity')).toBeVisible()
+})

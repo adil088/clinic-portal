@@ -74,7 +74,10 @@ A new clinic starts with these settings: emails on, diagnosis not printed, remin
 | AUTH-11 | P2 | Two tabs | Open the portal in two tabs and sign out in one | The other tab is signed out too | Pass |
 | AUTH-12 | P2 | Same person signs in again | As Doctor A1 open **Reminders**, sign out, sign in as Doctor A1 | **Reminders** opens again | Pass |
 | AUTH-13 | P1 | Another person signs in on the same computer | As Doctor A1 open a patient, sign out, sign in as Reception A | **Patients** opens, not the page the doctor had open | Pass |
-| AUTH-14 | P2 | Long session | Stay signed in for more than 16 minutes, then open a patient | It opens without a new sign-in | Pass |
+| AUTH-14 | P2 | Long session | Keep using the portal for more than 16 minutes, then open a patient | It opens without a new sign-in | Pass |
+| AUTH-15 | P1 | No activity | Sign in and leave mouse, keyboard and touch alone for 10 minutes | After 9 minutes a warning counts down. After 10 minutes all tabs show the sign-in page with the reason. Signing in opens the same page again | Pass (automated) |
+| AUTH-16 | P2 | Stay signed in | When the warning appears, click **Stay signed in** or press a key | The warning goes away and the 10 minutes start again | Pass (automated) |
+| AUTH-17 | P1 | Browser closed | Sign in, close the browser, and open the portal after more than 10 minutes | The sign-in page opens | Pass (automated) |
 
 ## 3. Two-step sign-in of admins (2FA)
 

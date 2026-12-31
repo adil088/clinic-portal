@@ -35,5 +35,7 @@ header, and take over the security headers and the sign-in limit from `deploy/we
 
 - **Sign-in:** the access token stays in memory; the refresh token is in `localStorage`, which any script on the page
   could read. So load no third-party scripts, and keep the Content-Security-Policy strict.
+- **Inactivity:** 10 minutes without mouse, keyboard or touch sign out all tabs (`src/lib/idle.ts`). The server's
+  `refresh-token-ttl` must stay longer than that.
 - **Patient data** is never cached on the device; the service worker stores only the app's own files.
 - **English letters only** in text that is printed: the PDF font has no Hindi, and the missing text would go unnoticed.

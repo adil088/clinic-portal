@@ -40,6 +40,19 @@ class AuthIT extends IntegrationTestBase {
     }
 
     @Test
+    void aLoginThatIsNotRenewedEndsAfter30Minutes() {
+        TestClinic clinic = newClinic();
+        String token = login(clinic.doctorEmail(), PASSWORD).data().path("refreshToken").asText();
+        String ofDoctor = " WHERE user_id = (SELECT id FROM app_user WHERE email = ?)";
+        assertThat(jdbc.queryForObject("SELECT bool_and(expires_at BETWEEN now() + interval '29 minutes' AND now() + interval '30 minutes') "
+                + "FROM refresh_token" + ofDoctor, Boolean.class, clinic.doctorEmail())).isTrue();
+        jdbc.update("UPDATE refresh_token SET expires_at = expires_at - interval '30 minutes'" + ofDoctor, clinic.doctorEmail());
+        assertThat(refresh(token).status()).isEqualTo(401);
+        String fresh = login(clinic.doctorEmail(), PASSWORD).data().path("refreshToken").asText();
+        assertThat(refresh(fresh).status()).as("signing in again").isEqualTo(200);
+    }
+
+    @Test
     void rolesAndMissingTokens() {
         TestClinic clinic = newClinic();
         assertThat(get("/api/v1/clinic/settings", null).status()).isEqualTo(401);

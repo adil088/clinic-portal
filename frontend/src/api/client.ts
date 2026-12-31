@@ -1,3 +1,4 @@
+import { IDLE_NOTICE, idleTooLong, markActive } from '../lib/idle'
 import { getSession, setSession, signedIn, signedOut, storedRefreshToken } from './session'
 import type { TokenResponse, TwoStepChallenge, TwoStepResult } from './types'
 
@@ -68,8 +69,17 @@ function exclusively<T>(work: () => Promise<T>): Promise<T> {
   return run
 }
 
+/** When this tab last got new tokens, or last tried to while the person was active. */
+let renewedAt = 0
+const RENEW_AFTER_MS = 5 * 60_000
+
 function refresh(staleToken: string | null): Promise<void> {
   return exclusively(async () => {
+    // questions asked in the background must not keep the login of somebody who left alive
+    if (idleTooLong()) {
+      signOutIdle()
+      return
+    }
     const current = getSession()
     if (current.status === 'signedIn' && current.accessToken !== staleToken) return
     const refreshToken = storedRefreshToken()
@@ -79,6 +89,7 @@ function refresh(staleToken: string | null): Promise<void> {
     }
     try {
       signedIn(await send<TokenResponse>('POST', '/auth/refresh', { refreshToken }))
+      renewedAt = Date.now()
     } catch (e) {
       // only a clear "no" ends the session; a network problem must not sign the doctor out
       if (e instanceof ApiError && (e.status === 401 || e.status === 403)) signedOut()
@@ -109,11 +120,29 @@ export const api = {
   file: (path: string) => request('GET', path, readFile),
 }
 
+/**
+ * Called while the person is active. The server ends a login that is not renewed for 30 minutes, and someone
+ * may write a long visit without anything being sent.
+ */
+export function keepFresh() {
+  const session = getSession()
+  if (session.status !== 'signedIn' || Date.now() - renewedAt < RENEW_AFTER_MS) return
+  renewedAt = Date.now() // without a connection it is tried again later, not at every key
+  void refresh(session.accessToken).catch(() => undefined)
+}
+
+/** After the password, and for admins the code, were right. */
+export function startSession(tokens: TokenResponse) {
+  markActive()
+  renewedAt = Date.now()
+  signedIn(tokens)
+}
+
 /** Signs in, or answers the challenge that an admin has to pass first. */
 export async function login(email: string, password: string): Promise<TwoStepChallenge | null> {
   const reply = await send<TokenResponse | TwoStepChallenge>('POST', '/auth/login', { email, password })
   if ('challenge' in reply) return reply
-  signedIn(reply)
+  startSession(reply)
   return null
 }
 
@@ -125,13 +154,18 @@ export async function restoreSession() {
   setSession({ status: 'loading' })
   try {
     await refresh(null)
+    if (getSession().status === 'signedIn') markActive() // opening the portal is activity
   } catch {
     if (getSession().status === 'loading') setSession({ status: 'offline' })
   }
 }
 
-export function logout() {
+export const logout = () => endSession()
+export const signOutIdle = () => endSession(IDLE_NOTICE)
+
+/** The server cancels the tokens of this login, so signing in again always starts with new ones. */
+function endSession(notice?: string) {
   const refreshToken = storedRefreshToken()
-  signedOut()
+  signedOut(notice)
   if (refreshToken) void send('POST', '/auth/logout', { refreshToken }).catch(() => undefined)
 }

@@ -1,7 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
-import { ApiError, errorMessage, verifyTwoStep } from '../api/client'
-import { signedIn } from '../api/session'
+import { ApiError, errorMessage, startSession, verifyTwoStep } from '../api/client'
 import type { TwoStepChallenge, TwoStepResult } from '../api/types'
 import { QrCode } from '../components/QrCode'
 import { CheckedField } from '../components/CheckedField'
@@ -15,10 +14,10 @@ export function TwoStep({ challenge: { challenge, setup }, onBack }: { challenge
   const verify = useMutation({
     mutationFn: (code: string) => verifyTwoStep(challenge, code),
     // new recovery codes are shown only once, so they come before the portal opens
-    onSuccess: (r) => (r.recoveryCodes.length ? setResult(r) : signedIn(r.session)),
+    onSuccess: (r) => (r.recoveryCodes.length ? setResult(r) : startSession(r.session)),
     onError: (e) => { if (e instanceof ApiError && e.status === 401) onBack(e.message) },
   })
-  if (result) return <RecoveryCodes codes={result.recoveryCodes} onDone={() => signedIn(result.session)} />
+  if (result) return <RecoveryCodes codes={result.recoveryCodes} onDone={() => startSession(result.session)} />
   return (
     <form className="card" onSubmit={(e) => {
       e.preventDefault()
